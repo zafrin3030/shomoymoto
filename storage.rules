@@ -1,0 +1,48 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Default deny everything
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidImage() {
+      return request.resource.size > 0
+        && request.resource.size <= 2 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+    }
+
+    function isValidDocument() {
+      return request.resource.size > 0
+        && request.resource.size <= 10 * 1024 * 1024
+        && request.resource.contentType.matches('(application/pdf|image/(jpeg|png|webp)|text/plain|application/vnd.openxmlformats-officedocument.wordprocessingml.document)');
+    }
+
+    // Profile photo and signature (Phase 2) — owner only, strict MIME and 2MB cap
+    match /users/{userId}/media/{fileName} {
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && fileName.matches('^[a-zA-Z0-9_\\-\\.]{1,120}$')
+        && isValidImage();
+      allow delete: if isOwner(userId);
+    }
+
+    // Private documents vault (Phase 2) — owner only, strict MIME and 10MB cap
+    match /users/{userId}/documents/{docId}/{fileName} {
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && docId.matches('^[a-zA-Z0-9_\\-]{1,128}$')
+        && fileName.matches('^[a-zA-Z0-9_\\-\\.]{1,120}$')
+        && isValidDocument();
+      allow delete: if isOwner(userId);
+    }
+  }
+}

@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="40" y1="24" x2="472" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0C1B2E"/>
+      <stop offset="100%" stop-color="#050D1A"/>
+    </linearGradient>
+    <linearGradient id="ringGrad" x1="80" y1="60" x2="432" y2="452" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#29B6F6"/>
+      <stop offset="100%" stop-color="#1E88E5"/>
+    </linearGradient>
+    <radialGradient id="buddyGrad" cx="42%" cy="28%" r="68%">
+      <stop offset="0%" stop-color="#C8F1FF"/>
+      <stop offset="55%" stop-color="#4FC3F7"/>
+      <stop offset="100%" stop-color="#1E88E5"/>
+    </radialGradient>
+    <radialGradient id="buddyGlow" cx="50%" cy="46%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Deep navy rounded app icon canvas -->
+  <rect width="512" height="512" rx="118" fill="url(#bgGrad)"/>
+
+  <!-- Subtle glowing blue clock arc motif -->
+  <circle cx="256" cy="264" r="196" stroke="url(#ringGrad)" stroke-width="18" stroke-dasharray="920 150" stroke-linecap="round" opacity="0.34"/>
+  <!-- Tiny clock hand accents at 12 and 2 -->
+  <path d="M256 68 V88" stroke="#29B6F6" stroke-width="14" stroke-linecap="round" opacity="0.72"/>
+  <path d="M412 150 L396 164" stroke="#29B6F6" stroke-width="14" stroke-linecap="round" opacity="0.72"/>
+
+  <!-- Cute head sprout -->
+  <path d="M256 126 Q252 94 266 78" stroke="#10B981" stroke-width="14" stroke-linecap="round"/>
+  <path d="M259 90 C226 56 184 68 196 98 C205 119 242 114 259 90 Z" fill="#6EE7B7"/>
+  <path d="M262 84 C290 42 338 54 324 90 C313 116 276 108 262 84 Z" fill="#A7F3D0"/>
+
+  <!-- Side stubby paws -->
+  <ellipse cx="106" cy="306" rx="30" ry="22" transform="rotate(-22 106 306)" fill="#38BDF8"/>
+  <ellipse cx="406" cy="286" rx="30" ry="22" transform="rotate(24 406 286)" fill="#38BDF8"/>
+
+  <!-- Soft blue-cyan chubby buddy body -->
+  <path d="M256 118 C366 118 422 184 422 284 C422 374 354 426 256 426 C158 426 90 374 90 284 C90 184 146 118 256 118 Z" fill="url(#buddyGrad)"/>
+  <ellipse cx="256" cy="276" rx="132" ry="108" fill="url(#buddyGlow)"/>
+
+  <!-- Forehead glossy highlights -->
+  <ellipse cx="198" cy="172" rx="52" ry="21" transform="rotate(-16 198 172)" fill="#FFFFFF" opacity="0.52"/>
+  <circle cx="272" cy="156" r="10" fill="#FFFFFF" opacity="0.48"/>
+
+  <!-- Big friendly eyes with bright white catchlights -->
+  <circle cx="194" cy="274" r="31" fill="#0F2942"/>
+  <circle cx="183" cy="262" r="12.5" fill="#FFFFFF"/>
+  <circle cx="204" cy="285" r="5.5" fill="#FFFFFF"/>
+
+  <circle cx="318" cy="274" r="31" fill="#0F2942"/>
+  <circle cx="307" cy="262" r="12.5" fill="#FFFFFF"/>
+  <circle cx="328" cy="285" r="5.5" fill="#FFFFFF"/>
+
+  <!-- Rosy pink cheeks -->
+  <ellipse cx="148" cy="310" rx="25" ry="15" fill="#FF7EA5" opacity="0.78"/>
+  <ellipse cx="364" cy="310" rx="25" ry="15" fill="#FF7EA5" opacity="0.78"/>
+
+  <!-- Small sweet gentle smile -->
+  <path d="M236 306 Q256 328 276 306" stroke="#0F2942" stroke-width="15" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,1082 @@
+rules_version = '2';
+// Project: shomoymoto-94e09 (Default Firestore database)
+// Deploy via: firebase deploy --only firestore:rules
+// Or paste into Firebase Console → Firestore Database → Rules → Publish.
+// Note: Owner-only rules require verified email (matches ProtectedRoute).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Hardened Global Helpers
+    // ------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    // Admin lookup strictly against trusted custom claims, server-managed /admins/{uid},
+    // or immutable users/{uid}.role == 'admin' (client cannot set or modify role).
+    // Admins NEVER gain access to private user collections below.
+    function isAdmin() {
+      return isVerified()
+        && (
+          request.auth.token.admin == true
+          || request.auth.token.role == 'admin'
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+          || (
+            exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+          )
+        );
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptNullableString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    function isOptTimestamp(data, key) {
+      return !(key in data) || data[key] is timestamp || data[key] == null;
+    }
+
+    function isSafeUrl(url, maxLen) {
+      return url is string
+        && url.size() <= maxLen
+        && (url == '' || url.matches('^https://.*'));
+    }
+
+    function isOptTimeHHMM(data, key) {
+      return !(key in data)
+        || (data[key] is string
+          && data[key].size() == 5
+          && data[key].matches('^([01]\\d|2[0-3]):[0-5]\\d$'));
+    }
+
+    // ------------------------------------------------------------------
+    // Validation Blueprints (verbatim bounds from firebase-blueprint.json)
+    // ------------------------------------------------------------------
+    function isValidUserAccount(data) {
+      return data.uid is string
+        && data.uid == request.auth.uid
+        && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && (!( 'photoUrl' in data ) || isSafeUrl(data.photoUrl, 500))
+        && data.language in ['en', 'bn']
+        && data.theme in ['light', 'dark']
+        && data.timezone is string
+        && data.timezone.size() >= 1
+        && data.timezone.size() <= 64
+        && data.onboardingCompleted is bool
+        && isOptBool(data, 'quietHoursEnabled')
+        && isOptTimeHHMM(data, 'quietHoursStart')
+        && isOptTimeHHMM(data, 'quietHoursEnd')
+        && isOptBool(data, 'pushEnabled')
+        && isOptBool(data, 'googleCalendarConnected')
+        && isOptTimestamp(data, 'googleCalendarConnectedAt')
+        && isOptBool(data, 'googleDriveConnected')
+        && isOptTimestamp(data, 'googleDriveConnectedAt')
+        && isOptNullableString(data, 'googleDriveFolderId', 128)
+        && isOptNullableString(data, 'profilePhotoDriveFileId', 128)
+        && isOptNullableString(data, 'profilePhotoObjectKey', 256)
+        && isOptNullableString(data, 'profilePhotoFileName', 200)
+        && isOptNullableString(data, 'signatureDriveFileId', 128)
+        && isOptNullableString(data, 'signatureObjectKey', 256)
+        && isOptNullableString(data, 'signatureFileName', 200)
+        && (!('role' in data) || data.role in ['user', 'admin'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateProfile(data) {
+      return data.uid is string
+        && data.uid == request.auth.uid
+        && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && isOptString(data, 'email', 200)
+        && isOptString(data, 'phone', 32)
+        && isOptString(data, 'dateOfBirth', 10)
+        && isOptString(data, 'bio', 500)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTask(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 160
+        && data.description is string
+        && data.description.size() <= 2000
+        && data.category is string
+        && data.category.size() <= 60
+        && data.priority in ['low', 'medium', 'high', 'urgent']
+        && data.status in ['pending', 'in_progress', 'completed']
+        && data.timezone is string
+        && data.timezone.size() >= 1
+        && data.timezone.size() <= 64
+        && isOptTimestamp(data, 'startAt')
+        && data.dueAt is timestamp
+        && isOptTimestamp(data, 'completedAt')
+        && data.isDeleted is bool
+        && isOptTimestamp(data, 'deletedAt')
+        && isOptNullableString(data, 'googleCalendarEventId', 256)
+        && isOptBool(data, 'googleCalendarSyncEnabled')
+        && (!('reminderOffsetsMinutes' in data) || (data.reminderOffsetsMinutes is list && data.reminderOffsetsMinutes.size() <= 12))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCalendarEvent(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 160
+        && data.description is string
+        && data.description.size() <= 2000
+        && data.location is string
+        && data.location.size() <= 200
+        && data.category is string
+        && data.category.size() >= 1
+        && data.category.size() <= 60
+        && data.timezone is string
+        && data.timezone.size() >= 1
+        && data.timezone.size() <= 64
+        && data.startAt is timestamp
+        && data.endAt is timestamp
+        && data.endAt >= data.startAt
+        && data.allDay is bool
+        && data.isDeleted is bool
+        && isOptTimestamp(data, 'deletedAt')
+        && isOptNullableString(data, 'googleCalendarEventId', 256)
+        && isOptBool(data, 'googleCalendarSyncEnabled')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 160
+        && data.body is string
+        && data.body.size() <= 500
+        && data.itemType in ['task', 'event', 'system']
+        && isOptString(data, 'itemId', 128)
+        && isOptString(data, 'idempotencyKey', 200)
+        && isOptTimestamp(data, 'scheduledFor')
+        && data.read is bool
+        && isOptTimestamp(data, 'snoozedUntil')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.action in [
+          'task_created',
+          'task_updated',
+          'task_completed',
+          'task_reopened',
+          'task_deleted',
+          'task_restored',
+          'event_created',
+          'event_updated',
+          'event_deleted',
+          'event_restored',
+          'profile_updated',
+          'bookmark_added',
+          'bookmark_removed',
+          'document_uploaded',
+          'document_deleted',
+          'source_bookmarked',
+          'source_unbookmarked',
+          'data_exported'
+        ]
+        && data.entityType in ['task', 'event', 'profile', 'circular', 'source', 'document', 'account']
+        && isOptString(data, 'entityId', 128)
+        && data.summary is string
+        && data.summary.size() >= 1
+        && data.summary.size() <= 180
+        && data.createdAt is timestamp;
+    }
+
+    function isValidBookmark(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.circularId is string
+        && data.circularId.size() >= 1
+        && data.circularId.size() <= 128
+        && data.circularId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && data.organization is string
+        && data.organization.size() >= 1
+        && data.organization.size() <= 160
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserDocument(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 200
+        && data.mimeType is string
+        && data.mimeType.size() >= 1
+        && data.mimeType.size() <= 128
+        && data.sizeBytes is int
+        && data.sizeBytes >= 1
+        && data.sizeBytes <= 52428800
+        && data.driveFileId is string
+        && data.driveFileId.size() >= 1
+        && data.driveFileId.size() <= 256
+        && (!( 'webViewLink' in data ) || isSafeUrl(data.webViewLink, 500))
+        && data.category in ['academic', 'career', 'personal', 'identity', 'receipt', 'profile_photo', 'signature', 'other']
+        && isOptString(data, 'notes', 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJobCircular(data) {
+      return data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && data.organization is string
+        && data.organization.size() >= 1
+        && data.organization.size() <= 160
+        && data.category is string
+        && data.category.size() >= 1
+        && data.category.size() <= 80
+        && data.jobType in ['government', 'private', 'bank', 'ngo', 'academic', 'internship', 'remote', 'other']
+        && isOptString(data, 'location', 120)
+        && isOptString(data, 'summary', 2000)
+        && data.sourceName is string
+        && data.sourceName.size() >= 1
+        && data.sourceName.size() <= 120
+        && isSafeUrl(data.sourceUrl, 500)
+        && data.sourceUrl.size() >= 1
+        && isOptString(data, 'dedupeHash', 128)
+        && data.status in ['pending', 'approved', 'rejected', 'expired', 'archived']
+        && isOptTimestamp(data, 'publishedAt')
+        && data.deadlineAt is timestamp
+        && data.collectedAt is timestamp
+        && data.lastCheckedAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSourceBookmark(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.sourceId is string
+        && data.sourceId.size() >= 1
+        && data.sourceId.size() <= 128
+        && data.sourceId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.nameEn is string
+        && data.nameEn.size() >= 1
+        && data.nameEn.size() <= 200
+        && data.nameBn is string
+        && data.nameBn.size() >= 1
+        && data.nameBn.size() <= 200
+        && data.category is string
+        && data.category.size() >= 1
+        && data.category.size() <= 64
+        && isSafeUrl(data.officialUrl, 500)
+        && data.officialUrl.size() >= 1
+        && data.createdAt is timestamp;
+    }
+
+    function isValidJobSource(data) {
+      return data.id is string
+        && data.id.size() >= 1
+        && data.id.size() <= 128
+        && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.nameEn is string
+        && data.nameEn.size() >= 1
+        && data.nameEn.size() <= 200
+        && data.nameBn is string
+        && data.nameBn.size() >= 1
+        && data.nameBn.size() <= 200
+        && data.category in [
+          'bcs_psc', 'ministries', 'divisions', 'directorates', 'departments',
+          'banks', 'universities', 'autonomous', 'city_corp', 'district_admin',
+          'defence_security', 'health', 'education_boards', 'judiciary', 'railways',
+          'power_energy', 'telecom_it', 'agriculture', 'fisheries_livestock',
+          'environment', 'social_welfare', 'youth_sports', 'cultural', 'research',
+          'regulatory'
+        ]
+        && data.orgType in [
+          'portal', 'commission', 'ministry', 'division', 'directorate', 'department',
+          'bank', 'university', 'autonomous', 'city_corporation', 'district', 'defence',
+          'health', 'board', 'judiciary', 'transport', 'energy', 'telecom', 'research',
+          'regulatory', 'soe'
+        ]
+        && isSafeUrl(data.officialUrl, 500)
+        && data.officialUrl.size() >= 1
+        && (!( 'circularUrl' in data ) || isSafeUrl(data.circularUrl, 500))
+        && data.division in [
+          'National', 'Dhaka', 'Chattogram', 'Rajshahi', 'Khulna',
+          'Barishal', 'Sylhet', 'Rangpur', 'Mymensingh'
+        ]
+        && isOptString(data, 'district', 80)
+        && data.educationLevel in ['any', 'ssc_hsc', 'graduate', 'honours_masters', 'technical', 'medical', 'teaching']
+        && data.verificationStatus in ['verified', 'to_verify']
+        && data.enabled is bool
+        && isOptString(data, 'notes', 500)
+        && data.lastCheckedAt is string
+        && data.lastCheckedAt.size() == 10
+        && data.lastCheckedAt.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && isOptBool(data, 'isSeeded')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isOptDateYmd(data, key) {
+      return !(key in data)
+        || (data[key] is string
+          && data[key].size() == 10
+          && data[key].matches('^\\d{4}-\\d{2}-\\d{2}$'));
+    }
+
+    function isValidExpense(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.place is string
+        && data.place.size() >= 1
+        && data.place.size() <= 160
+        && data.amountBdt is number
+        && data.amountBdt > 0
+        && data.amountBdt <= 100000000
+        && data.date is string
+        && data.date.size() == 10
+        && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExam(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 160
+        && isOptString(data, 'subject', 120)
+        && isOptString(data, 'room', 120)
+        && isOptString(data, 'notes', 1000)
+        && data.startAt is timestamp
+        && data.reminderOffsetsMinutes is list
+        && data.reminderOffsetsMinutes.size() <= 12
+        && isOptNullableString(data, 'googleCalendarEventId', 256)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAlarm(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 160
+        && data.timeHHMM is string
+        && data.timeHHMM.size() == 5
+        && data.timeHHMM.matches('^([01]\\d|2[0-3]):[0-5]\\d$')
+        && isOptDateYmd(data, 'dateYmd')
+        && data.repeat in ['once', 'daily', 'weekdays', 'weekends']
+        && data.enabled is bool
+        && data.kind in ['wake', 'exam', 'task']
+        && (!('leadMinutes' in data) || (data.leadMinutes is number && data.leadMinutes >= 0 && data.leadMinutes <= 20160))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNote(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 160
+        && data.body is string
+        && data.body.size() <= 5000
+        && isOptBool(data, 'pinned')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJobApplication(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && data.organization is string
+        && data.organization.size() >= 1
+        && data.organization.size() <= 160
+        && data.status in ['saved', 'applied', 'admit_card', 'written', 'viva', 'rejected', 'selected']
+        && isOptDateYmd(data, 'deadlineYmd')
+        && (!('sourceUrl' in data) || isSafeUrl(data.sourceUrl, 500))
+        && isOptString(data, 'notes', 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedJob(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && data.organization is string
+        && data.organization.size() >= 1
+        && data.organization.size() <= 160
+        && (!('sourceUrl' in data) || isSafeUrl(data.sourceUrl, 500))
+        && isOptDateYmd(data, 'deadlineYmd')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.titleEn is string
+        && data.titleEn.size() >= 1
+        && data.titleEn.size() <= 200
+        && data.titleBn is string
+        && data.titleBn.size() >= 1
+        && data.titleBn.size() <= 200
+        && data.bodyEn is string
+        && data.bodyEn.size() <= 2000
+        && data.bodyBn is string
+        && data.bodyBn.size() <= 2000
+        && data.status in ['published', 'draft']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------
+    // Admins Registry (server-managed only — zero client writes)
+    // ------------------------------------------------------------------
+    match /admins/{adminId} {
+      allow get: if isVerified() && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // User-Scoped Private Workspace (Strictly Owner Only — No Admin Access)
+    // ------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming())
+        && incoming().keys().hasAll([
+          'uid', 'displayName', 'language', 'theme', 'timezone',
+          'onboardingCompleted', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'uid', 'displayName', 'photoUrl', 'language', 'theme', 'timezone',
+          'onboardingCompleted', 'quietHoursEnabled', 'quietHoursStart',
+          'quietHoursEnd', 'pushEnabled', 'googleCalendarConnected',
+          'googleCalendarConnectedAt', 'googleDriveConnected',
+          'googleDriveConnectedAt', 'googleDriveFolderId',
+          'profilePhotoDriveFileId', 'profilePhotoObjectKey', 'profilePhotoFileName',
+          'signatureDriveFileId', 'signatureObjectKey', 'signatureFileName', 'role',
+          'createdAt', 'updatedAt'
+        ])
+        && (!('role' in incoming()) || incoming().role == 'user')
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserAccount(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Profile, preferences & Google Workspace connection metadata update
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'photoUrl', 'language', 'theme', 'timezone',
+            'onboardingCompleted', 'quietHoursEnabled', 'quietHoursStart',
+            'quietHoursEnd', 'pushEnabled', 'googleCalendarConnected',
+            'googleCalendarConnectedAt', 'googleDriveConnected',
+            'googleDriveConnectedAt', 'googleDriveFolderId',
+            'profilePhotoDriveFileId', 'profilePhotoObjectKey', 'profilePhotoFileName',
+            'signatureDriveFileId', 'signatureObjectKey', 'signatureFileName', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Isolated PII subcollection (email, phone, DOB, bio)
+      match /private/{docId} {
+        allow get: if isValidId(userId) && docId == 'profile' && isOwner(userId);
+        allow list: if false;
+        allow create: if isValidId(userId)
+          && docId == 'profile'
+          && isOwner(userId)
+          && isValidPrivateProfile(incoming())
+          && incoming().keys().hasAll(['uid', 'updatedAt'])
+          && incoming().keys().hasOnly(['uid', 'email', 'phone', 'dateOfBirth', 'bio', 'updatedAt'])
+          && incoming().uid == userId
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && docId == 'profile'
+          && isValidPrivateProfile(incoming())
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'email', 'phone', 'dateOfBirth', 'bio', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && docId == 'profile' && isOwner(userId);
+      }
+
+      // Tasks
+      match /tasks/{taskId} {
+        allow get: if isValidId(userId) && isValidId(taskId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(taskId)
+          && isOwner(userId)
+          && isValidTask(incoming())
+          && incoming().keys().hasAll([
+            'ownerId', 'title', 'description', 'category', 'priority',
+            'status', 'timezone', 'dueAt', 'isDeleted', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'title', 'description', 'category', 'priority',
+            'status', 'timezone', 'startAt', 'dueAt', 'completedAt',
+            'isDeleted', 'deletedAt', 'googleCalendarEventId',
+            'googleCalendarSyncEnabled', 'reminderOffsetsMinutes',
+            'createdAt', 'updatedAt'
+          ])
+          && incoming().ownerId == userId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(taskId)
+          && isValidTask(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Edit task details
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'description', 'category', 'priority', 'status',
+              'timezone', 'startAt', 'dueAt', 'completedAt',
+              'googleCalendarEventId', 'googleCalendarSyncEnabled',
+              'reminderOffsetsMinutes', 'updatedAt'
+            ])
+            // Action: Complete or reopen task
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'completedAt', 'updatedAt'
+            ])
+            // Action: Link or clear Google Calendar event ID
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'googleCalendarEventId', 'googleCalendarSyncEnabled', 'updatedAt'
+            ])
+            // Action: Soft-delete / restore via recycle bin
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'isDeleted', 'deletedAt', 'googleCalendarEventId', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isValidId(userId) && isValidId(taskId) && isOwner(userId);
+      }
+
+      // Calendar Events
+      match /events/{eventId} {
+        allow get: if isValidId(userId) && isValidId(eventId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(eventId)
+          && isOwner(userId)
+          && isValidCalendarEvent(incoming())
+          && incoming().keys().hasAll([
+            'ownerId', 'title', 'description', 'location', 'category',
+            'timezone', 'startAt', 'endAt', 'allDay', 'isDeleted',
+            'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'title', 'description', 'location', 'category',
+            'timezone', 'startAt', 'endAt', 'allDay', 'isDeleted',
+            'deletedAt', 'googleCalendarEventId', 'googleCalendarSyncEnabled',
+            'createdAt', 'updatedAt'
+          ])
+          && incoming().ownerId == userId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(eventId)
+          && isValidCalendarEvent(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Edit event details
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'description', 'location', 'category', 'timezone',
+              'startAt', 'endAt', 'allDay', 'googleCalendarEventId',
+              'googleCalendarSyncEnabled', 'updatedAt'
+            ])
+            // Action: Link or clear Google Calendar event ID
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'googleCalendarEventId', 'googleCalendarSyncEnabled', 'updatedAt'
+            ])
+            // Action: Soft-delete / restore via recycle bin
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'isDeleted', 'deletedAt', 'googleCalendarEventId', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isValidId(userId) && isValidId(eventId) && isOwner(userId);
+      }
+
+      // Notifications (read/unread/snooze by owner; creation normally via Cloud Functions)
+      match /notifications/{notificationId} {
+        allow get: if isValidId(userId) && isValidId(notificationId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if false; // Server-side Cloud Functions create notifications
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(notificationId)
+          && isValidNotification(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'read', 'snoozedUntil', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(notificationId) && isOwner(userId);
+      }
+
+      // Activity Logs (non-sensitive append-only audit trail)
+      match /activityLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(logId)
+          && isOwner(userId)
+          && isValidActivityLog(incoming())
+          && incoming().keys().hasAll(['ownerId', 'action', 'entityType', 'summary', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'action', 'entityType', 'entityId', 'summary', 'createdAt'])
+          && incoming().ownerId == userId
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+      }
+
+      // Circular Bookmarks
+      match /bookmarks/{circularId} {
+        allow get: if isValidId(userId) && isValidId(circularId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(circularId)
+          && isOwner(userId)
+          && isValidBookmark(incoming())
+          && incoming().keys().hasAll(['ownerId', 'circularId', 'title', 'organization', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'circularId', 'title', 'organization', 'createdAt'])
+          && incoming().ownerId == userId
+          && incoming().circularId == circularId
+          && incoming().createdAt == request.time
+          && get(/databases/$(database)/documents/jobCirculars/$(circularId)).data.status == 'approved';
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(circularId) && isOwner(userId);
+      }
+
+      // Government Job Source Bookmarks (Owner Only — works for both curated & Firestore sources)
+      match /sourceBookmarks/{sourceId} {
+        allow get: if isValidId(userId) && isValidId(sourceId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(sourceId)
+          && isOwner(userId)
+          && isValidSourceBookmark(incoming())
+          && incoming().keys().hasAll([
+            'ownerId', 'sourceId', 'nameEn', 'nameBn', 'category', 'officialUrl', 'createdAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'sourceId', 'nameEn', 'nameBn', 'category', 'officialUrl', 'createdAt'
+          ])
+          && incoming().ownerId == userId
+          && incoming().sourceId == sourceId
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(sourceId) && isOwner(userId);
+      }
+
+      // Private Google Drive Document Metadata (Owner Only — No Admin Access, Zero Raw Blobs)
+      match /documents/{documentId} {
+        allow get: if isValidId(userId) && isValidId(documentId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(documentId)
+          && isOwner(userId)
+          && isValidUserDocument(incoming())
+          && incoming().keys().hasAll([
+            'ownerId', 'name', 'mimeType', 'sizeBytes', 'driveFileId',
+            'category', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'name', 'mimeType', 'sizeBytes', 'driveFileId',
+            'webViewLink', 'category', 'notes', 'createdAt', 'updatedAt'
+          ])
+          && incoming().ownerId == userId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(documentId)
+          && isValidUserDocument(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().driveFileId == existing().driveFileId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'category', 'notes', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(documentId) && isOwner(userId);
+      }
+
+      // Expenses (Owner Only — No Admin Access)
+      match /expenses/{expenseId} {
+        allow get: if isValidId(userId) && isValidId(expenseId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(expenseId)
+          && isOwner(userId)
+          && isValidExpense(incoming())
+          && incoming().keys().hasAll(['ownerId', 'place', 'amountBdt', 'date', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'place', 'amountBdt', 'date', 'createdAt', 'updatedAt'])
+          && incoming().ownerId == userId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(expenseId)
+          && isValidExpense(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'place', 'amountBdt', 'date', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(expenseId) && isOwner(userId);
+      }
+
+      // Exams (Owner Only — No Admin Access)
+      match /exams/{examId} {
+        allow get: if isValidId(userId) && isValidId(examId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(examId)
+          && isOwner(userId)
+          && isValidExam(incoming())
+          && incoming().keys().hasAll([
+            'ownerId', 'title', 'startAt', 'reminderOffsetsMinutes', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'title', 'subject', 'room', 'notes', 'startAt',
+            'reminderOffsetsMinutes', 'googleCalendarEventId', 'createdAt', 'updatedAt'
+          ])
+          && incoming().ownerId == userId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(examId)
+          && isValidExam(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'subject', 'room', 'notes', 'startAt',
+            'reminderOffsetsMinutes', 'googleCalendarEventId', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(examId) && isOwner(userId);
+      }
+
+      // Alarms (Owner Only — No Admin Access)
+      match /alarms/{alarmId} {
+        allow get: if isValidId(userId) && isValidId(alarmId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(alarmId)
+          && isOwner(userId)
+          && isValidAlarm(incoming())
+          && incoming().keys().hasAll([
+            'ownerId', 'title', 'timeHHMM', 'repeat', 'enabled', 'kind', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'title', 'timeHHMM', 'dateYmd', 'repeat', 'enabled', 'kind',
+            'leadMinutes', 'createdAt', 'updatedAt'
+          ])
+          && incoming().ownerId == userId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(alarmId)
+          && isValidAlarm(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'timeHHMM', 'dateYmd', 'repeat', 'enabled', 'kind',
+            'leadMinutes', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(alarmId) && isOwner(userId);
+      }
+
+      // Private Notes (Owner Only — No Admin Access)
+      match /notes/{noteId} {
+        allow get: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(noteId)
+          && isOwner(userId)
+          && isValidNote(incoming())
+          && incoming().keys().hasAll(['ownerId', 'title', 'body', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'title', 'body', 'pinned', 'createdAt', 'updatedAt'])
+          && incoming().ownerId == userId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(noteId)
+          && isValidNote(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'body', 'pinned', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
+      }
+
+      // Job Applications (Owner Only — No Admin Access)
+      match /jobApplications/{appId} {
+        allow get: if isValidId(userId) && isValidId(appId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(appId)
+          && isOwner(userId)
+          && isValidJobApplication(incoming())
+          && incoming().keys().hasAll(['ownerId', 'title', 'organization', 'status', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly([
+            'ownerId', 'title', 'organization', 'status', 'deadlineYmd',
+            'sourceUrl', 'notes', 'createdAt', 'updatedAt'
+          ])
+          && incoming().ownerId == userId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(appId)
+          && isValidJobApplication(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'organization', 'status', 'deadlineYmd',
+            'sourceUrl', 'notes', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(appId) && isOwner(userId);
+      }
+
+      // Saved Jobs (Owner Only — No Admin Access)
+      match /savedJobs/{savedJobId} {
+        allow get: if isValidId(userId) && isValidId(savedJobId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(savedJobId)
+          && isOwner(userId)
+          && isValidSavedJob(incoming())
+          && incoming().keys().hasAll(['ownerId', 'title', 'organization', 'createdAt'])
+          && incoming().keys().hasOnly([
+            'ownerId', 'title', 'organization', 'sourceUrl', 'deadlineYmd', 'createdAt'
+          ])
+          && incoming().ownerId == userId
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(savedJobId) && isOwner(userId);
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // Public Job Circulars (Approved = Public Read; All Writes = Admin Only)
+    // ------------------------------------------------------------------
+    match /jobCirculars/{circularId} {
+      allow get: if isValidId(circularId)
+        && (existing().status == 'approved' || isAdmin());
+      allow list: if existing().status == 'approved' || isAdmin();
+      allow create: if isValidId(circularId)
+        && isAdmin()
+        && isValidJobCircular(incoming())
+        && incoming().keys().hasAll([
+          'title', 'organization', 'category', 'jobType', 'sourceName',
+          'sourceUrl', 'status', 'deadlineAt', 'collectedAt', 'lastCheckedAt',
+          'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'title', 'organization', 'category', 'jobType', 'location',
+          'summary', 'sourceName', 'sourceUrl', 'dedupeHash', 'status',
+          'publishedAt', 'deadlineAt', 'collectedAt', 'lastCheckedAt',
+          'createdAt', 'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(circularId)
+        && isAdmin()
+        && isValidJobCircular(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Admin edits or moderates circular
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'organization', 'category', 'jobType', 'location',
+            'summary', 'sourceName', 'sourceUrl', 'dedupeHash', 'status',
+            'publishedAt', 'deadlineAt', 'lastCheckedAt', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(circularId) && isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // Public Bangladesh Government Job Source Directory (Admin Writes Only)
+    // ------------------------------------------------------------------
+    match /jobSources/{sourceId} {
+      allow get: if isValidId(sourceId)
+        && ((existing().enabled == true && existing().verificationStatus in ['verified', 'to_verify']) || isAdmin());
+      allow list: if (existing().enabled == true && existing().verificationStatus in ['verified', 'to_verify']) || isAdmin();
+      allow create: if isValidId(sourceId)
+        && isAdmin()
+        && isValidJobSource(incoming())
+        && incoming().id == sourceId
+        && incoming().keys().hasAll([
+          'id', 'nameEn', 'nameBn', 'category', 'orgType', 'officialUrl',
+          'division', 'educationLevel', 'verificationStatus', 'enabled',
+          'lastCheckedAt', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'id', 'nameEn', 'nameBn', 'category', 'orgType', 'officialUrl',
+          'circularUrl', 'division', 'district', 'educationLevel',
+          'verificationStatus', 'enabled', 'notes', 'lastCheckedAt',
+          'isSeeded', 'createdAt', 'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(sourceId)
+        && isAdmin()
+        && isValidJobSource(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'nameEn', 'nameBn', 'category', 'orgType', 'officialUrl',
+          'circularUrl', 'division', 'district', 'educationLevel',
+          'verificationStatus', 'enabled', 'notes', 'lastCheckedAt',
+          'isSeeded', 'updatedAt'
+        ]);
+      allow delete: if isValidId(sourceId) && isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // Public Announcements (Published = Signed-in/Public Read; Writes = Admin Only)
+    // ------------------------------------------------------------------
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId)
+        && (existing().status == 'published' || isAdmin());
+      allow list: if existing().status == 'published' || isAdmin();
+      allow create: if isValidId(announcementId)
+        && isAdmin()
+        && isValidAnnouncement(incoming())
+        && incoming().keys().hasAll([
+          'titleEn', 'titleBn', 'bodyEn', 'bodyBn', 'status', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'titleEn', 'titleBn', 'bodyEn', 'bodyBn', 'status', 'createdAt', 'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(announcementId)
+        && isAdmin()
+        && isValidAnnouncement(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'titleEn', 'titleBn', 'bodyEn', 'bodyBn', 'status', 'updatedAt'
+        ]);
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Shomoymoto (সময়মতো)",
+  "description": "Private, bilingual productivity, academic, career, and deadline planning workspace powered by Firebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
