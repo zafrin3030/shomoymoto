@@ -21,10 +21,12 @@ import {
   LogOut,
   Megaphone,
   Moon,
+  Pencil,
   Plus,
   Search,
   Settings,
   ShieldCheck,
+  ShieldOff,
   Sun,
   Trash2,
   UserPlus,
@@ -37,12 +39,13 @@ import {
   createAnnouncement,
   deleteAnnouncement,
   listAnnouncements,
-  listApprovedCirculars,
   listJobSources,
   updateAnnouncementStatus,
-} from '../../lib/firestoreApi';
+  } from '../../lib/firestoreApi';
+import { mergeCuratedAndFirestoreSources } from '../../lib/jobSourceFilters';
 import type { AnnouncementRecord, JobSourceRecord } from '../../types/models';
 import { Button, Input, Textarea } from '../../components/ui/Primitives';
+import { SourceActionButtons, SourceModals, useAdminSourceActions } from './AdminSourceActions';
 import { BackButton } from '../../components/ui/BackButton';
 import { StripedProgressBar } from '../../components/ui/Motion';
 import { TiltCard } from '../../components/ui/Tilt3D';
@@ -106,7 +109,7 @@ export function AdminAccessBlocked({
 /**
  * Owner-only Admin Dashboard (/app/admin).
  * Strict blue-cyan palette (#1E88E5 → #29B6F6), zero purple, zero private user data.
- * Shows live public collections (jobSources, jobCirculars, announcements) and honest zero/empty states where aggregate analytics are not yet available.
+ * Shows live public collections (jobSources, announcements) and honest zero/empty states where aggregate analytics are not yet available.
  */
 export function AdminPage() {
   const { language, toggleLanguage, theme, toggleTheme } = usePreferences();
@@ -139,7 +142,6 @@ export function AdminPage() {
   const [jobFilter, setJobFilter] = useState<'all' | 'verified' | 'to_verify'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [sources, setSources] = useState<JobSourceRecord[]>([]);
-  const [approvedCircularCount, setApprovedCircularCount] = useState<number>(0);
   const [loading, setLoading] = useState(true);
 
   const [announcements, setAnnouncements] = useState<AnnouncementRecord[]>([]);
@@ -147,6 +149,11 @@ export function AdminPage() {
   const [annSaving, setAnnSaving] = useState(false);
   const [newAnnTitle, setNewAnnTitle] = useState('');
   const [newAnnBody, setNewAnnBody] = useState('');
+  const {
+    sourceBusyId, deleteSourceTarget, setDeleteSourceTarget,
+    editSource, setEditSource, editForm, setEditForm, editSaving,
+    handleToggleSourceVerification, handleDeleteSource, openEditSource, handleSaveEditSource,
+  } = useAdminSourceActions({ isBn, pushToast, setSources });
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -155,14 +162,12 @@ export function AdminPage() {
       setLoading(true);
       setAnnLoading(true);
       try {
-        const [sourceList, circularList, annList] = await Promise.all([
+        const [sourceList, annList] = await Promise.all([
           listJobSources({ includeDisabled: true }).catch(() => [] as JobSourceRecord[]),
-          listApprovedCirculars({ max: 100 }).catch(() => []),
           listAnnouncements(50).catch(() => [] as AnnouncementRecord[]),
         ]);
         if (!active) return;
         setSources(sourceList);
-        setApprovedCircularCount(circularList.length);
         setAnnouncements(annList);
       } finally {
         if (active) {
@@ -179,7 +184,11 @@ export function AdminPage() {
 
   // All derived public job source metrics (real data when available, fallback to curated public list)
   const effectiveSources = useMemo(
-    () => (sources.length > 0 ? sources : (CURATED_BD_JOB_SOURCES as unknown as JobSourceRecord[])),
+    () =>
+      mergeCuratedAndFirestoreSources(
+        CURATED_BD_JOB_SOURCES as unknown as JobSourceRecord[],
+        sources,
+      ).filter((src) => src.enabled),
     [sources],
   );
   const totalSources = effectiveSources.length;
@@ -456,7 +465,7 @@ export function AdminPage() {
               aria-label={isBn ? 'সময়মতো অ্যাডমিন' : 'সময়মতো Admin'}
               className="group relative flex h-12 w-12 items-center justify-center rounded-full bg-brand-gradient text-white shadow-[0_10px_22px_-6px_rgba(41,182,246,0.8)] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7DD3FC]"
             >
-              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+              <img src="/logo.png" alt="" className="h-full w-full rounded-full object-cover" />
               <span
                 role="tooltip"
                 className="pointer-events-none absolute left-[calc(100%+14px)] top-1/2 z-50 -translate-x-1 -translate-y-1/2 whitespace-nowrap rounded-full border border-[#DCE6EF] bg-white px-3 py-1.5 text-[12px] font-bold text-[#102A43] opacity-0 shadow-[0_10px_26px_-8px_rgba(11,37,69,0.35)] transition-all duration-150 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100 dark:border-[#1B3350] dark:bg-[#0C1B2E] dark:text-white"
@@ -782,7 +791,7 @@ export function AdminPage() {
                         <div className="flex items-start justify-between gap-2">
                           <p className="text-[24px] leading-none font-extrabold tabular-nums text-[#102A43] dark:text-white">
                             <AdminLocalizedCount
-                              value={approvedCircularCount + publishedAnnCount}
+                              value={publishedAnnCount}
                               isBn={isBn}
                             />
                           </p>
@@ -913,12 +922,12 @@ export function AdminPage() {
                       >
                         <div>
                           <p className="text-[13px] font-semibold text-[#5B7186] dark:text-[#9FB3C8]">
-                            {isBn ? 'প্রকাশিত সার্কুলার ও ঘোষণা' : 'Circulars & Updates'}
+                            {isBn ? 'প্রকাশিত ঘোষণা' : 'Published Updates'}
                           </p>
                           <div className="mt-2 flex items-baseline gap-2">
                             <span className="text-[28px] font-extrabold tabular-nums text-[#102A43] dark:text-white">
                               <AdminLocalizedCount
-                                value={approvedCircularCount + publishedAnnCount}
+                                value={publishedAnnCount}
                                 isBn={isBn}
                               />
                             </span>
@@ -1063,6 +1072,7 @@ export function AdminPage() {
                               >
                                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
                               </a>
+                              <SourceActionButtons src={src} isBn={isBn} busy={sourceBusyId === src.id} onEdit={openEditSource} onToggleVerification={(x) => void handleToggleSourceVerification(x)} onDelete={setDeleteSourceTarget} />
                             </div>
                           </li>
                         );
@@ -1093,12 +1103,6 @@ export function AdminPage() {
                         <Button variant="lime" size="sm">
                           <span>{isBn ? 'পূর্ণ তালিকা' : 'Manage Sources'}</span>
                           <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                        </Button>
-                      </Link>
-                      <Link to="/app/circulars">
-                        <Button variant="secondary" size="sm">
-                          <FileText className="h-4 w-4" aria-hidden="true" />
-                          <span>{isBn ? 'সার্কুলার' : 'Circulars'}</span>
                         </Button>
                       </Link>
                     </div>
@@ -1166,7 +1170,7 @@ export function AdminPage() {
                                   {src.officialUrl}
                                 </p>
                               </div>
-                              <div className="flex items-center gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
                                 <span
                                   className={`rounded-full px-3 py-1 text-[11px] font-bold ${
                                     isVerified
@@ -1191,6 +1195,7 @@ export function AdminPage() {
                                   <span>{isBn ? 'খুলুন' : 'Open'}</span>
                                   <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                                 </a>
+                                <SourceActionButtons src={src} isBn={isBn} busy={sourceBusyId === src.id} onEdit={openEditSource} onToggleVerification={(x) => void handleToggleSourceVerification(x)} onDelete={setDeleteSourceTarget} />
                               </div>
                             </li>
                           );
@@ -1461,8 +1466,8 @@ export function AdminPage() {
                       </div>
                       <p className="text-[14px] leading-relaxed text-[#5B7186] dark:text-[#9FB3C8]">
                         {isBn
-                          ? 'এই অ্যাডমিন প্যানেলে কারও ব্যক্তিগত টাস্ক, নোট, খরচ, ইমেইল বা ডকুমেন্ট দেখানো হয় না। শুধু পাবলিক চাকরির উৎস, সার্কুলার ও সমষ্টিগত সংখ্যা রাখা হয়।'
-                          : 'Private user tasks, notes, expenses, emails, and documents are never shown here. Only public job sources, circulars, and aggregate counts are available.'}
+                          ? 'এই অ্যাডমিন প্যানেলে কারও ব্যক্তিগত টাস্ক, নোট, খরচ, ইমেইল বা ডকুমেন্ট দেখানো হয় না। শুধু পাবলিক চাকরির উৎস ও সমষ্টিগত সংখ্যা রাখা হয়।'
+                          : 'Private user tasks, notes, expenses, emails, and documents are never shown here. Only public job sources and aggregate counts are available.'}
                       </p>
                       <div className="flex flex-wrap gap-2 pt-1">
                         <Link to="/app">
@@ -1669,6 +1674,20 @@ export function AdminPage() {
           </div>
         </main>
       </div>
+
+      <SourceModals
+        isBn={isBn}
+        deleteTarget={deleteSourceTarget}
+        deleteBusy={Boolean(deleteSourceTarget && sourceBusyId === deleteSourceTarget.id)}
+        onCloseDelete={() => setDeleteSourceTarget(null)}
+        onConfirmDelete={() => void handleDeleteSource()}
+        editSource={editSource}
+        editForm={editForm}
+        setEditForm={setEditForm}
+        editSaving={editSaving}
+        onCloseEdit={() => setEditSource(null)}
+        onSaveEdit={(e) => void handleSaveEditSource(e)}
+      />
 
       {/* ================================================================
        * FLOATING MOBILE BOTTOM NAVIGATION (matches Reference #2)

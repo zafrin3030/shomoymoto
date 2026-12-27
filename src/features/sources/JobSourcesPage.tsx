@@ -15,6 +15,9 @@ import {
   RotateCcw,
   Search,
   ShieldAlert,
+  ShieldCheck,
+  ShieldOff,
+  Trash2,
 } from 'lucide-react';
 import { useAuth, usePreferences, useToast } from '../../app/providers';
 import {
@@ -26,10 +29,12 @@ import {
 } from '../../data/bdJobSources';
 import {
   createTask,
+  deleteAdminJobSource,
   linkTaskCalendarEvent,
   listJobSources,
   listSourceBookmarks,
   seedCuratedJobSources,
+  setAdminJobSourceVerification,
   setGoogleCalendarConnectionState,
   toggleSourceBookmark,
   upsertAdminJobSource,
@@ -61,6 +66,7 @@ import { LandingHeader, SiteFooter } from '../../components/layout/TopNavLayout'
 import { GoogleCalendarConsentModal } from '../../components/ui/GoogleCalendarConsentModal';
 import {
   Button,
+  ConfirmModal,
   EmptyState,
   Field,
   Input,
@@ -71,6 +77,7 @@ import {
 } from '../../components/ui/Primitives';
 import { PageHeader, SurfaceCard } from '../../components/ui/PageSystem';
 import { BackButton } from '../../components/ui/BackButton';
+import { Pagination, PAGE_SIZE } from '../../components/ui/Pagination';
 import { FloatingAiButton } from '../../components/ai/AiAssistant';
 
 const DEFAULT_EDIT_FORM = {
@@ -108,11 +115,14 @@ export function JobSourcesView({ embedded = false }: { embedded?: boolean }) {
   const [educationLevel, setEducationLevel] = useState<'all' | EducationRelevance>('all');
   const [statusFilter, setStatusFilter] = useState<JobSourceStatusFilter>('all');
   const [sortBy, setSortBy] = useState<JobSourceSort>('az');
+  const [page, setPage] = useState(1);
 
   // Admin add/edit modal
   const [editOpen, setEditOpen] = useState(false);
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<JobSourceRecord | null>(null);
+  const [adminBusyId, setAdminBusyId] = useState('');
   const [form, setForm] = useState(DEFAULT_EDIT_FORM);
 
   // Reminder modal (creates real Shomoymoto task + optional Google Calendar sync)
@@ -154,7 +164,7 @@ export function JobSourcesView({ embedded = false }: { embedded?: boolean }) {
   }, [loadData]);
 
   const allSources = useMemo(
-    () => mergeCuratedAndFirestoreSources(CURATED_BD_JOB_SOURCES, remoteSources).filter((src) => isAdmin || src.verificationStatus === 'verified'),
+    () => mergeCuratedAndFirestoreSources(CURATED_BD_JOB_SOURCES, remoteSources).filter((src) => src.enabled && (isAdmin || src.verificationStatus === 'verified')),
     [remoteSources, isAdmin],
   );
 
@@ -199,6 +209,11 @@ export function JobSourcesView({ embedded = false }: { embedded?: boolean }) {
       savedIds,
     ],
   );
+
+  useEffect(() => { setPage(1); }, [keyword, category, orgType, division, educationLevel, statusFilter, sortBy]);
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount);
+  const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const hasActiveFilters =
     Boolean(keyword.trim()) ||
@@ -502,6 +517,41 @@ export function JobSourcesView({ embedded = false }: { embedded?: boolean }) {
     }
   };
 
+  const handleToggleVerification = async (source: JobSourceRecord) => {
+    const next = source.verificationStatus === 'verified' ? 'to_verify' : 'verified';
+    setAdminBusyId(source.id);
+    try {
+      await setAdminJobSourceVerification(source, next);
+      pushToast(
+        next === 'verified'
+          ? language === 'bn' ? 'উৎসটি যাচাইকৃত করা হয়েছে।' : 'Source marked as verified.'
+          : language === 'bn' ? 'উৎসটি যাচাই বাকি করা হয়েছে।' : 'Source moved back to pending.',
+        'success',
+      );
+      await loadData();
+    } catch {
+      pushToast(language === 'bn' ? 'আপডেট করা যায়নি। আবার চেষ্টা করুন।' : 'Could not update. Please try again.', 'error');
+    } finally {
+      setAdminBusyId('');
+    }
+  };
+
+  const handleDeleteSource = async () => {
+    if (!deleteTarget) return;
+    setAdminBusyId(deleteTarget.id);
+    try {
+      const isCurated = CURATED_BD_JOB_SOURCES.some((c) => c.id === deleteTarget.id);
+      await deleteAdminJobSource(deleteTarget, isCurated);
+      pushToast(language === 'bn' ? 'উৎসটি মুছে ফেলা হয়েছে।' : 'Source deleted.', 'success');
+      setDeleteTarget(null);
+      await loadData();
+    } catch {
+      pushToast(language === 'bn' ? 'মুছে ফেলা যায়নি। আবার চেষ্টা করুন।' : 'Could not delete. Please try again.', 'error');
+    } finally {
+      setAdminBusyId('');
+    }
+  };
+
   const handleSeedCurated = async () => {
     setSeeding(true);
     try {
@@ -529,14 +579,7 @@ export function JobSourcesView({ embedded = false }: { embedded?: boolean }) {
               <Plus className="h-4 w-4" aria-hidden="true" />
               {t.sources.addSource}
             </Button>
-          ) : (
-            <Link to={embedded ? '/app/circulars' : '/circulars'}>
-              <Button variant="secondary">
-                <Briefcase className="h-4 w-4" aria-hidden="true" />
-                {t.nav.circulars}
-              </Button>
-            </Link>
-          )
+          ) : null
         }
       />
 
@@ -551,12 +594,6 @@ export function JobSourcesView({ embedded = false }: { embedded?: boolean }) {
             <Database className="h-4 w-4" aria-hidden="true" />
             {seeding ? t.sources.seeding : t.sources.seedBtn}
           </Button>
-          <Link to={embedded ? '/app/circulars' : '/circulars'}>
-            <Button variant="secondary" size="sm">
-              <Briefcase className="h-4 w-4" aria-hidden="true" />
-              {t.nav.circulars}
-            </Button>
-          </Link>
         </div>
       )}
 
@@ -693,9 +730,9 @@ export function JobSourcesView({ embedded = false }: { embedded?: boolean }) {
           }
         />
       ) : (
-        <SurfaceCard padding="p-0">
-          <ul className="divide-y divide-[#DCE6EF] dark:divide-[#1B3350]">
-            {filtered.map((source) => {
+        <>
+        <ul className="space-y-3">
+            {paged.map((source) => {
               const isSaved = savedIds.has(source.id);
               const isVerified = source.verificationStatus === 'verified';
               const primaryName = language === 'bn' ? source.nameBn : source.nameEn;
@@ -705,7 +742,7 @@ export function JobSourcesView({ embedded = false }: { embedded?: boolean }) {
               return (
                 <li
                   key={source.id}
-                  className={`flex flex-col justify-between gap-4 px-6 py-4 sm:flex-row sm:items-center ${
+                  className={`surface-card flex flex-col justify-between gap-4 border border-[#DCE6EF] bg-[#FFFFFF] px-5 py-4 dark:border-[#1B3350] dark:bg-[#0C1B2E] sm:flex-row sm:items-center ${
                     source.enabled ? '' : 'opacity-60'
                   }`}
                 >
@@ -772,6 +809,31 @@ export function JobSourcesView({ embedded = false }: { embedded?: boolean }) {
                         <Pencil className="h-4 w-4" aria-hidden="true" />
                       </button>
                     )}
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        disabled={adminBusyId === source.id}
+                        onClick={() => void handleToggleVerification(source)}
+                        aria-label={isVerified ? (language === 'bn' ? 'যাচাই বাতিল করুন' : 'Unverify') : (language === 'bn' ? 'যাচাই করুন' : 'Verify')}
+                        title={isVerified ? (language === 'bn' ? 'যাচাই বাতিল করুন' : 'Unverify') : (language === 'bn' ? 'যাচাই করুন' : 'Verify')}
+                        className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#DCE6EF] px-3.5 text-[13px] font-semibold text-[#102A43] hover:bg-[#1E88E5]/6 disabled:opacity-50 dark:border-[#1B3350] dark:text-[#FFFFFF] dark:hover:bg-white/10"
+                      >
+                        {isVerified ? <ShieldOff className="h-4 w-4" aria-hidden="true" /> : <ShieldCheck className="h-4 w-4" aria-hidden="true" />}
+                        {isVerified ? (language === 'bn' ? 'বাতিল' : 'Unverify') : (language === 'bn' ? 'যাচাই করুন' : 'Verify')}
+                      </button>
+                    )}
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        disabled={adminBusyId === source.id}
+                        onClick={() => setDeleteTarget(source)}
+                        aria-label={language === 'bn' ? 'মুছে ফেলুন' : 'Delete'}
+                        title={language === 'bn' ? 'মুছে ফেলুন' : 'Delete'}
+                        className="flex h-10 w-10 items-center justify-center rounded-full border border-[#DCE6EF] text-[#C62828] hover:bg-[#E53935]/8 disabled:opacity-50 dark:border-[#1B3350] dark:text-[#EF9A9A]"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    )}
                     {showCircularLink && (
                       <a
                         href={source.circularUrl}
@@ -796,8 +858,9 @@ export function JobSourcesView({ embedded = false }: { embedded?: boolean }) {
                 </li>
               );
             })}
-          </ul>
-        </SurfaceCard>
+        </ul>
+        <Pagination page={safePage} totalItems={filtered.length} onPageChange={setPage} language={language} />
+        </>
       )}
 
       <div className="surface-card flex items-start gap-4 border border-[#DCE6EF] bg-[#FFFFFF] p-6 text-[13px] leading-[18px] text-[#5B7186] dark:border-[#1B3350] dark:bg-[#0C1B2E] dark:text-[#9FB3C8]">
@@ -1076,6 +1139,16 @@ export function JobSourcesView({ embedded = false }: { embedded?: boolean }) {
           </form>
         </Modal>
       )}
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => void handleDeleteSource()}
+        title={language === 'bn' ? 'উৎসটি মুছে ফেলবেন?' : 'Delete this source?'}
+        description={deleteTarget ? `${language === 'bn' ? deleteTarget.nameBn || deleteTarget.nameEn : deleteTarget.nameEn} — ${language === 'bn' ? 'এটি তালিকা থেকে সরিয়ে ফেলা হবে।' : 'It will be removed from the list.'}` : ''}
+        confirmLabel={language === 'bn' ? 'মুছে ফেলুন' : 'Delete'}
+        cancelLabel={t.common.cancel}
+        loading={Boolean(deleteTarget && adminBusyId === deleteTarget.id)}
+      />
     </div>
   );
 

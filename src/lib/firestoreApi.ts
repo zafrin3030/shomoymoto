@@ -30,9 +30,7 @@ import type {
   AlarmRecord,
   AnnouncementInput,
   AnnouncementRecord,
-  BookmarkRecord,
   CalendarEventRecord,
-  CircularStatus,
   EventInput,
   ExamInput,
   ExamRecord,
@@ -40,11 +38,8 @@ import type {
   ExpenseRecord,
   JobApplicationInput,
   JobApplicationRecord,
-  JobCircularInput,
-  JobCircularRecord,
   JobSourceInput,
   JobSourceRecord,
-  JobType,
   Language,
   NoteInput,
   NoteRecord,
@@ -516,6 +511,20 @@ export async function updateTask(taskId: string, input: TaskInput): Promise<void
   });
 }
 
+/** Remove a category label from one of the user's own tasks (category becomes empty). */
+export async function clearTaskCategory(taskId: string): Promise<void> {
+  const uid = requireUid();
+  const path = `users/${uid}/tasks/${taskId}`;
+  try {
+    await updateDoc(doc(db, 'users', uid, 'tasks', taskId), {
+      category: '',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
 export async function setTaskStatus(taskId: string, title: string, status: TaskStatus): Promise<void> {
   const uid = requireUid();
   const path = `users/${uid}/tasks/${taskId}`;
@@ -830,112 +839,6 @@ export async function listActivityLogs(max = 20): Promise<ActivityLogRecord[]> {
 }
 
 // ---------------------------------------------------------------------------
-// Public Job Circulars & Bookmarks
-// ---------------------------------------------------------------------------
-export async function listApprovedCirculars(options?: {
-  jobType?: JobType | 'all';
-  max?: number;
-}): Promise<JobCircularRecord[]> {
-  const path = 'jobCirculars';
-  try {
-    const snap = await getDocs(
-      query(
-        collection(db, path),
-        where('status', '==', 'approved'),
-        limit(Math.min(options?.max ?? 50, 100)),
-      ),
-    );
-    let items = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<JobCircularRecord, 'id'>) }));
-    if (options?.jobType && options.jobType !== 'all') {
-      items = items.filter((c) => c.jobType === options.jobType);
-    }
-    return items.sort((a, b) => (a.deadlineAt?.toMillis?.() ?? 0) - (b.deadlineAt?.toMillis?.() ?? 0));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, path);
-  }
-}
-
-export async function createAdminCircular(input: JobCircularInput): Promise<string> {
-  const path = 'jobCirculars';
-  const ref = doc(collection(db, path));
-  const normalizedKey = `${input.organization.trim().toLowerCase()}|${input.title.trim().toLowerCase()}|${input.deadlineAt.toISOString().slice(0, 10)}`;
-  const dedupeHash = normalizedKey.replace(/[^a-z0-9|]/g, '').slice(0, 120);
-  try {
-    await setDoc(ref, {
-      title: sanitizeString(input.title, FIELD_LIMITS.CIRCULAR_TITLE_MAX),
-      organization: sanitizeString(input.organization, FIELD_LIMITS.CIRCULAR_ORG_MAX),
-      category: sanitizeString(input.category, FIELD_LIMITS.CIRCULAR_CATEGORY_MAX) || 'General',
-      jobType: input.jobType,
-      location: sanitizeString(input.location, FIELD_LIMITS.CIRCULAR_LOCATION_MAX),
-      summary: sanitizeString(input.summary, FIELD_LIMITS.CIRCULAR_SUMMARY_MAX),
-      sourceName: sanitizeString(input.sourceName, FIELD_LIMITS.CIRCULAR_SOURCE_NAME_MAX),
-      sourceUrl: sanitizeString(input.sourceUrl, FIELD_LIMITS.CIRCULAR_SOURCE_URL_MAX),
-      dedupeHash,
-      status: input.status as CircularStatus,
-      publishedAt: serverTimestamp(),
-      deadlineAt: Timestamp.fromDate(input.deadlineAt),
-      collectedAt: serverTimestamp(),
-      lastCheckedAt: serverTimestamp(),
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, `${path}/${ref.id}`);
-  }
-  return ref.id;
-}
-
-export async function listBookmarks(): Promise<BookmarkRecord[]> {
-  const uid = auth.currentUser?.uid;
-  if (!uid) return [];
-  const path = `users/${uid}/bookmarks`;
-  try {
-    const snap = await getDocs(
-      query(collection(db, path), where('ownerId', '==', uid), limit(100)),
-    );
-    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<BookmarkRecord, 'id'>) }));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, path);
-  }
-}
-
-export async function toggleCircularBookmark(
-  circular: JobCircularRecord,
-  isCurrentlySaved: boolean,
-): Promise<boolean> {
-  const uid = requireUid();
-  const path = `users/${uid}/bookmarks/${circular.id}`;
-  try {
-    if (isCurrentlySaved) {
-      await deleteDoc(doc(db, 'users', uid, 'bookmarks', circular.id));
-      await logActivity({
-        action: 'bookmark_removed',
-        entityType: 'circular',
-        entityId: circular.id,
-        summary: `Removed saved circular: ${circular.title}`,
-      });
-      return false;
-    }
-    await setDoc(doc(db, 'users', uid, 'bookmarks', circular.id), {
-      ownerId: uid,
-      circularId: circular.id,
-      title: sanitizeString(circular.title, FIELD_LIMITS.CIRCULAR_TITLE_MAX),
-      organization: sanitizeString(circular.organization, FIELD_LIMITS.CIRCULAR_ORG_MAX),
-      createdAt: serverTimestamp(),
-    });
-    await logActivity({
-      action: 'bookmark_added',
-      entityType: 'circular',
-      entityId: circular.id,
-      summary: `Saved circular: ${circular.title}`,
-    });
-    return true;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
-  }
-}
-
-// ---------------------------------------------------------------------------
 // Documents Metadata (Owner-only pointers to user's private Google Drive)
 // ---------------------------------------------------------------------------
 export async function listDocuments(max = 100): Promise<UserDocumentRecord[]> {
@@ -1053,6 +956,7 @@ export function slugifySourceId(value: string): string {
 }
 
 export async function upsertAdminJobSource(input: JobSourceInput): Promise<string> {
+  await auth.currentUser?.getIdToken(true).catch(() => undefined);
   const id = (input.id && /^[a-zA-Z0-9_-]{1,128}$/.test(input.id))
     ? input.id
     : slugifySourceId(input.nameEn);
@@ -1100,6 +1004,67 @@ export async function upsertAdminJobSource(input: JobSourceInput): Promise<strin
     return id;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+/** Admin: verify / un-verify a source. Upserts so curated-only entries persist. */
+export async function setAdminJobSourceVerification(
+  source: JobSourceRecord,
+  verificationStatus: JobSourceRecord['verificationStatus'],
+): Promise<string> {
+  return upsertAdminJobSource({
+    id: source.id,
+    nameEn: source.nameEn,
+    nameBn: source.nameBn,
+    category: source.category,
+    orgType: source.orgType,
+    officialUrl: source.officialUrl,
+    circularUrl: source.circularUrl,
+    division: source.division,
+    district: source.district,
+    educationLevel: source.educationLevel,
+    verificationStatus,
+    enabled: true,
+    notes: source.notes,
+    lastCheckedAt: new Date().toISOString().slice(0, 10),
+  });
+}
+
+/**
+ * Admin: delete a source. Curated entries live in code, so deleting only the
+ * Firestore doc would resurrect them on merge; for those we write a disabled
+ * tombstone (enabled:false) which every list filters out. Pure Firestore
+ * entries are hard-deleted.
+ */
+export async function deleteAdminJobSource(
+  source: JobSourceRecord,
+  isCurated: boolean,
+): Promise<void> {
+  await auth.currentUser?.getIdToken(true).catch(() => undefined);
+  if (isCurated) {
+    await upsertAdminJobSource({
+      id: source.id,
+      nameEn: source.nameEn,
+      nameBn: source.nameBn,
+      category: source.category,
+      orgType: source.orgType,
+      officialUrl: source.officialUrl,
+      circularUrl: source.circularUrl,
+      division: source.division,
+      district: source.district,
+      educationLevel: source.educationLevel,
+      verificationStatus: 'to_verify',
+      enabled: false,
+      notes: source.notes,
+      lastCheckedAt: source.lastCheckedAt || new Date().toISOString().slice(0, 10),
+    });
+    return;
+  }
+  const path = `jobSources/${source.id}`;
+  try {
+    await deleteDoc(doc(db, 'jobSources', source.id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 

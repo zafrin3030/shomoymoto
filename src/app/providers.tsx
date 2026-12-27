@@ -106,7 +106,10 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
 
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
-  const pushToast = useCallback((message: string, tone: ToastItem['tone'] = 'info') => {
+  const pushToast = useCallback((rawMessage: string, tone: ToastItem['tone'] = 'info') => {
+    const message = (!rawMessage || rawMessage.trim().startsWith('{') || rawMessage.includes('"authInfo"') || rawMessage.length > 220)
+      ? 'Something went wrong. Please try again in a moment.'
+      : rawMessage;
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     setToasts((prev) => [...prev.slice(-3), { id, message, tone }]);
     window.setTimeout(() => {

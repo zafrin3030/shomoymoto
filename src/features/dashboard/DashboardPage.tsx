@@ -11,7 +11,7 @@ import {
   getTimeOfDayGreetingKey,
 } from '../../lib/timezone';
 import type { CalendarEventRecord, ExpenseRecord, TaskRecord } from '../../types/models';
-import { Button, EmptyState, SkeletonRows } from '../../components/ui/Primitives';
+import { Button, ConfirmModal, EmptyState, SkeletonRows } from '../../components/ui/Primitives';
 import {
   MiniCalendarCard,
   PageHeader,
@@ -31,6 +31,7 @@ import {
 import { DashboardAiCard } from '../../components/ai/AiAssistant';
 import { MobilePlanableDashboard } from '../../components/dashboard/MobilePlanableDashboard';
 import { cleanTaskCategory } from '../../lib/taskCategoryHelpers';
+import { AnnouncementBell } from '../../components/announcements/AnnouncementBell';
 
 export function DashboardPage() {
   const { t, language, timezone } = usePreferences();
@@ -49,6 +50,7 @@ export function DashboardPage() {
   const [calYear, setCalYear] = useState(() => new Date().getFullYear());
   const [calMonth, setCalMonth] = useState(() => new Date().getMonth());
   const [selectedDay, setSelectedDay] = useState(() => new Date().getDate());
+  const [completeTarget, setCompleteTarget] = useState<TaskRecord | null>(null);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 60_000);
@@ -71,7 +73,7 @@ export function DashboardPage() {
         setEvents(eventList);
         setExpenses(expenseList);
       } catch (err) {
-        if (active) setError(err instanceof Error ? err.message : 'Could not load dashboard data.');
+        if (active) setError(isBn ? 'তথ্য লোড করা যায়নি। আবার চেষ্টা করুন।' : 'Could not load your data. Please try again.');
       } finally {
         if (active) setLoading(false);
       }
@@ -252,7 +254,11 @@ export function DashboardPage() {
     }));
   }, [tasks, events.length, isBn]);
 
-  const handleToggleTask = async (task: TaskRecord) => {
+  const handleToggleTask = (task: TaskRecord) => {
+    if (task.status !== 'completed') { setCompleteTarget(task); return; }
+    void doToggleTask(task);
+  };
+  const doToggleTask = async (task: TaskRecord) => {
     const nextStatus = task.status === 'completed' ? 'pending' : 'completed';
     setTasks((prev) =>
       prev.map((item) => (item.id === task.id ? { ...item, status: nextStatus } : item)),
@@ -365,12 +371,13 @@ export function DashboardPage() {
         expensesTo="/app/expenses"
         calendarTo="/app/calendar"
         notificationsTo="/app/notifications"
+        announcementAction={<AnnouncementBell />}
         loading={loading}
         emptyTitle={t.tasks.emptyTitle}
         emptyDescription={t.dashboard.noDeadlines}
         onToggleTask={(taskId) => {
           const found = mainChecklist.find((item) => item.id === taskId);
-          if (found) void handleToggleTask(found);
+          if (found) handleToggleTask(found);
         }}
         onOpenAi={outletCtx?.openAi}
         calYear={calYear}
@@ -389,12 +396,15 @@ export function DashboardPage() {
         title={`${greetingText}, ${firstName}`}
         subtitle={formatDateTimeInZone(now, timezone, language)}
         action={
-          <Link to="/app/tasks">
-            <Button variant="lime">
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              {t.dashboard.newTask}
-            </Button>
-          </Link>
+          <div className="flex items-center gap-2.5">
+            <AnnouncementBell />
+            <Link to="/app/tasks">
+              <Button variant="lime">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                {t.dashboard.newTask}
+              </Button>
+            </Link>
+          </div>
         }
       />
 
@@ -498,7 +508,7 @@ export function DashboardPage() {
                         <div className="flex min-h-[48px] items-center justify-between gap-4">
                           <button
                             type="button"
-                            onClick={() => void handleToggleTask(task)}
+                            onClick={() => handleToggleTask(task)}
                             aria-label={
                               done
                                 ? isBn
@@ -661,6 +671,11 @@ export function DashboardPage() {
         />
       </section>
       </div>
+      <ConfirmModal open={Boolean(completeTarget)} onClose={() => setCompleteTarget(null)}
+        onConfirm={() => { if (completeTarget) void doToggleTask(completeTarget); setCompleteTarget(null); }}
+        title={isBn ? 'আপনি কি নিশ্চিত?' : 'Are you sure?'}
+        description={isBn ? `"${completeTarget?.title ?? ''}" কাজটি সম্পন্ন হিসেবে চিহ্নিত করবেন?` : `Mark "${completeTarget?.title ?? ''}" as completed?`}
+        confirmLabel={isBn ? 'হ্যাঁ' : 'Yes'} cancelLabel={isBn ? 'না' : 'No'} tone="primary" />
     </div>
   );
 }

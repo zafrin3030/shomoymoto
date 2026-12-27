@@ -110,6 +110,7 @@ export function MobilePlanableDashboard({
   calendarTo,
   searchTo,
   notificationsTo,
+  announcementAction,
   loading = false,
   emptyTitle,
   emptyDescription,
@@ -155,6 +156,7 @@ export function MobilePlanableDashboard({
   calendarTo?: string;
   searchTo?: string;
   notificationsTo?: string;
+  announcementAction?: React.ReactNode;
   loading?: boolean;
   emptyTitle: string;
   emptyDescription: string;
@@ -277,10 +279,10 @@ export function MobilePlanableDashboard({
             {avatarInitial}
           </span>
           <div className="min-w-0 leading-tight">
-            <p className="text-[12px] font-medium text-[#5B7186] dark:text-[#9FB3C8]">
+            <p className="text-[20px] leading-[26px] font-bold text-[#102A43] dark:text-[#FFFFFF]">
               {salutation},
             </p>
-            <p className="truncate text-[16px] font-extrabold text-[#102A43] dark:text-[#FFFFFF]">
+            <p className="truncate text-[26px] leading-[32px] font-extrabold text-[#102A43] dark:text-[#FFFFFF]">
               {displayName}!
             </p>
           </div>
@@ -297,6 +299,7 @@ export function MobilePlanableDashboard({
               <Search className="h-4 w-4" aria-hidden="true" />
             </Link>
           )}
+          {announcementAction}
           {notificationsTo && (
             <Link
               to={notificationsTo}
@@ -311,18 +314,14 @@ export function MobilePlanableDashboard({
 
       {/* 2. Phone 2 Big Bold Two-Line "Activity Planner" Title + Pending Underline Line */}
       <div className="sm-rise-in space-y-2">
-        <h1 className="text-[36px] leading-[40px] font-extrabold tracking-tight text-[#102A43] dark:text-[#FFFFFF]">
+        <h1 className="text-[20px] leading-[26px] font-extrabold tracking-tight text-[#102A43] dark:text-[#FFFFFF]">
           {isBn ? (
             <>
-              অ্যাক্টিভিটি
-              <br />
-              প্ল্যানার
+অ্যাক্টিভিটি প্ল্যানার
             </>
           ) : (
             <>
-              Activity
-              <br />
-              Planner
+Activity Planner
             </>
           )}
         </h1>

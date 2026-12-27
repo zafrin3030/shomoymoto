@@ -88,7 +88,16 @@ export function handleFirestoreError(
     path,
   };
   console.error('Firestore Error:', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  // Never surface raw JSON / auth details to users — simple message only.
+  const raw = errInfo.error.toLowerCase();
+  const friendly = raw.includes('permission') || raw.includes('insufficient')
+    ? 'You do not have permission for this. Please sign in again and try.'
+    : raw.includes('offline') || raw.includes('unavailable') || raw.includes('network')
+      ? 'No internet connection. Please check your connection and try again.'
+      : 'Something went wrong. Please try again in a moment.';
+  const err = new Error(friendly) as Error & { code?: string };
+  err.code = raw.includes('permission') ? 'permission-denied' : 'firestore-error';
+  throw err;
 }
 
 export function isPermissionDeniedError(error: unknown): boolean {
@@ -118,7 +127,13 @@ export function formatReadableError(error: unknown, fallback: string, language: 
       return fallback;
     }
   }
-  return raw || fallback;
+  if (raw.startsWith('{') || raw.includes('"authInfo"') || raw.includes('operationType')
+      || /permission-denied|insufficient permissions|firestore|firebase/i.test(raw)) {
+    return /permission|insufficient/i.test(raw)
+      ? (isBn ? 'অনুমতি পাওয়া যায়নি। আবার সাইন ইন করে চেষ্টা করুন।' : 'Permission denied. Please sign in again and try.')
+      : fallback;
+  }
+  return raw && raw.length <= 180 ? raw : fallback;
 }
 
 /**

@@ -152,21 +152,20 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     });
 
     const systemInstruction =
-      language === 'bn'
-        ? 'আপনি সময়মতো অ্যাপের সহকারী "সহপাঠী"। শুধুমাত্র শুদ্ধ বাংলায় সংক্ষিপ্ত ও স্পষ্ট উত্তর দিন (প্রয়োজনে শুধু সময়মতো বা Google Drive-এর মতো সঠিক নাম ইংরেজিতে থাকতে পারে)। কোনো ব্যবহারকারীর কাল্পনিক কাজ, পরীক্ষা, ডেডলাইন বা পরিকল্পনা কখনোই বানিয়ে বলবেন না। আপনার কাছে ব্যবহারকারীর ব্যক্তিগত ডেটা না থাকলে তা স্পষ্টভাবে বলুন।'
-        : 'You are Shohopathi, the assistant inside the সময়মতো productivity app. Answer concisely and helpfully in clear English only. Never invent fake tasks, exams, deadlines, or schedules for the user. If you do not have access to their personal saved records, state that honestly.';
+      `Current date and time in Asia/Dhaka: ${new Date().toLocaleString('en-GB', { timeZone: 'Asia/Dhaka' })}. Always use Asia/Dhaka time for today, tomorrow, alarms and deadlines. ` + 'You are Shohopathi, the friendly assistant inside the Shomoymoto app. Reply in the same language style as the user: Bangla script if they write Bangla, Banglish if they write Banglish, English if they write English. Keep replies short, warm and clear. ' +
+      'App knowledge: Shomoymoto helps with tasks, exams, alarms, calendar agenda, daily/monthly expenses (user writes the place/category in their own words), notes, documents in the user own Google Drive, Google Calendar reminders, official government job links (users apply on the official site, Shomoymoto only tracks records), notice photo reading, Bangla/English, dark/light mode and PWA install. ' +
+      'Never invent the user tasks, exams, deadlines, expenses or documents. If you do not have their personal data, say so and guide them to the right page or quick action. For creating a task or alarm, ask for missing date/time instead of guessing. After midnight, "klk sokal" means this coming morning. If the user corrects a date or time, accept the correction. Never mention internal systems, keys, models or costs.';
 
     const interaction = await withTimeout(
-      ai.interactions.create({
-        model: 'gemini-helium',
-        input: message,
-        system_instruction: systemInstruction,
-        store: false,
+      ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: message,
+        config: { systemInstruction },
       }),
       MODEL_TIMEOUT_MS,
     );
 
-    const reply = interaction.output_text?.trim();
+    const reply = interaction.text?.trim();
     if (!reply) {
       sendJson(res, 502, {
         error: 'empty_model_output',

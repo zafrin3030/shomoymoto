@@ -1,0 +1,912 @@
+[
+  {
+    "category": "tasks",
+    "language": "banglish",
+    "user": "klk sokal 9 tai database assignment submission",
+    "expected_action": "create_task_draft",
+    "expected_reply": "Task draft dekhabe: Database assignment submission, kal sokal 9ta. Confirm korle save hobe."
+  },
+  {
+    "category": "tasks",
+    "language": "bn",
+    "user": "আগামীকাল বিকাল ৫টায় ইংরেজি হোমওয়ার্ক জমা দিতে হবে",
+    "expected_action": "create_task_draft",
+    "expected_reply": "কাজের খসড়া দেখাবে এবং নিশ্চিত করতে বলবে।"
+  },
+  {
+    "category": "tasks",
+    "language": "en",
+    "user": "Remind me to submit my CV tomorrow at 10 AM",
+    "expected_action": "create_task_draft",
+    "expected_reply": "Show a task draft for tomorrow 10 AM and ask to confirm."
+  },
+  {
+    "category": "tasks",
+    "language": "banglish",
+    "user": "2027 January 03 tarik sokal 9 tai accounting assignment",
+    "expected_action": "create_task_draft",
+    "expected_reply": "Date 2027-01-03 sokal 9ta dhore task draft dekhabe."
+  },
+  {
+    "category": "tasks",
+    "language": "banglish",
+    "user": "ajke rat 10 tai pora revise korte hobe",
+    "expected_action": "create_task_draft",
+    "expected_reply": "Aj rat 10tar task draft banabe."
+  },
+  {
+    "category": "tasks",
+    "language": "en",
+    "user": "Add a task: buy notebook on Friday evening",
+    "expected_action": "create_task_draft",
+    "expected_reply": "Create a Friday evening task draft; ask time if unclear."
+  },
+  {
+    "category": "tasks",
+    "language": "bn",
+    "user": "আমার আজকের কাজগুলো দেখাও",
+    "expected_action": "show_today_plan",
+    "expected_reply": "আজকের আসল কাজ ও পরীক্ষা দেখাবে; না থাকলে খালি বলবে।"
+  },
+  {
+    "category": "tasks",
+    "language": "banglish",
+    "user": "amar deadline gula ki ki?",
+    "expected_action": "show_deadlines",
+    "expected_reply": "Samner deadline gula date onujayi dekhabe."
+  },
+  {
+    "category": "tasks",
+    "language": "en",
+    "user": "Which tasks are overdue?",
+    "expected_action": "show_deadlines",
+    "expected_reply": "List overdue tasks from the user's own records."
+  },
+  {
+    "category": "tasks",
+    "language": "banglish",
+    "user": "task ta complete kore dao",
+    "expected_action": "ask_clarification",
+    "expected_reply": "Kon task complete korte hobe seta jante chaibe."
+  },
+  {
+    "category": "tasks",
+    "language": "bn",
+    "user": "কাজের নাম বদলাতে চাই",
+    "expected_action": "guide_edit_task",
+    "expected_reply": "কাজের পাশের edit বাটনে যেতে বলবে।"
+  },
+  {
+    "category": "tasks",
+    "language": "en",
+    "user": "How do I delete a task?",
+    "expected_action": "guide_delete_task",
+    "expected_reply": "Explain the delete icon and confirmation."
+  },
+  {
+    "category": "tasks",
+    "language": "banglish",
+    "user": "reminder 1 din age ar 3 ghonta age dao",
+    "expected_action": "set_reminders",
+    "expected_reply": "Dui reminder option select kore draft dekhabe."
+  },
+  {
+    "category": "alarms",
+    "language": "banglish",
+    "user": "klk sokal 8:20 alarm set koro",
+    "expected_action": "create_alarm_draft",
+    "expected_reply": "Alarm draft dekhabe; rat 12tar por hole asha sokal bujhbe."
+  },
+  {
+    "category": "alarms",
+    "language": "bn",
+    "user": "আগামীকাল সকাল ৬টায় অ্যালার্ম দাও",
+    "expected_action": "create_alarm_draft",
+    "expected_reply": "সকাল ৬টার অ্যালার্ম খসড়া দেখাবে।"
+  },
+  {
+    "category": "alarms",
+    "language": "en",
+    "user": "Set an alarm for tomorrow at 7:30 AM",
+    "expected_action": "create_alarm_draft",
+    "expected_reply": "Show alarm draft and ask to confirm."
+  },
+  {
+    "category": "alarms",
+    "language": "banglish",
+    "user": "27 tarik sokal 8 tai alarm dao",
+    "expected_action": "create_alarm_draft",
+    "expected_reply": "27 tarikh sokal 8tar alarm draft banabe."
+  },
+  {
+    "category": "alarms",
+    "language": "banglish",
+    "user": "daily sokal 6 tai uthbo alarm dao",
+    "expected_action": "create_alarm_draft",
+    "expected_reply": "Daily repeat shoho alarm draft dekhabe."
+  },
+  {
+    "category": "alarms",
+    "language": "en",
+    "user": "Wake me up every weekday at 6 AM",
+    "expected_action": "create_alarm_draft",
+    "expected_reply": "Create a weekday repeat alarm draft."
+  },
+  {
+    "category": "alarms",
+    "language": "bn",
+    "user": "পরীক্ষার ৩ ঘণ্টা আগে অ্যালার্ম দাও",
+    "expected_action": "create_exam_alarm",
+    "expected_reply": "পরীক্ষার আগে অ্যালার্ম রাখবে, পরীক্ষা শুরুর সময় বাজবে না।"
+  },
+  {
+    "category": "alarms",
+    "language": "banglish",
+    "user": "alarm bondho korbo kivhabe?",
+    "expected_action": "guide_alarm_off",
+    "expected_reply": "Alarms page theke off korar niyom bolbe."
+  },
+  {
+    "category": "alarms",
+    "language": "en",
+    "user": "Why did my alarm not ring?",
+    "expected_action": "explain_alarm_limits",
+    "expected_reply": "Explain silent mode, Do Not Disturb and closed app limits honestly."
+  },
+  {
+    "category": "alarms",
+    "language": "banglish",
+    "user": "snooze koto minute?",
+    "expected_action": "answer_alarm_question",
+    "expected_reply": "App-er snooze option onujayi uttor dibe."
+  },
+  {
+    "category": "alarms",
+    "language": "bn",
+    "user": "আজ রাত ১১টায় অ্যালার্ম দাও",
+    "expected_action": "create_alarm_draft",
+    "expected_reply": "আজ রাত ১১টার খসড়া দেখাবে।"
+  },
+  {
+    "category": "alarms",
+    "language": "en",
+    "user": "Set alarm after 1 week at 9 AM",
+    "expected_action": "create_alarm_draft",
+    "expected_reply": "Create an alarm draft seven days later."
+  },
+  {
+    "category": "alarms",
+    "language": "banglish",
+    "user": "alarm er time change koro",
+    "expected_action": "ask_clarification",
+    "expected_reply": "Kon alarm ar notun time ki jante chaibe."
+  },
+  {
+    "category": "exams",
+    "language": "bn",
+    "user": "আমার পরীক্ষার রুটিন দেখাও",
+    "expected_action": "show_exams",
+    "expected_reply": "সংরক্ষিত পরীক্ষার তারিখ ও সময় দেখাবে।"
+  },
+  {
+    "category": "exams",
+    "language": "banglish",
+    "user": "exam routine add korbo kivhabe?",
+    "expected_action": "guide_add_exam",
+    "expected_reply": "Notice photo ba manually add korar niyom bolbe."
+  },
+  {
+    "category": "exams",
+    "language": "en",
+    "user": "Add my Math exam on 10 January at 10 AM",
+    "expected_action": "create_exam_draft",
+    "expected_reply": "Show exam draft and reminder options."
+  },
+  {
+    "category": "exams",
+    "language": "banglish",
+    "user": "notice er chhobi dilam, routine baniye dao",
+    "expected_action": "extract_notice_photo",
+    "expected_reply": "Chhobi theke date/time ber kore confirm korte bolbe; room optional."
+  },
+  {
+    "category": "exams",
+    "language": "bn",
+    "user": "পরীক্ষার রুম জানি না",
+    "expected_action": "answer_exam_question",
+    "expected_reply": "রুম ছাড়াও পরীক্ষা সংরক্ষণ করা যাবে বলবে।"
+  },
+  {
+    "category": "exams",
+    "language": "en",
+    "user": "Remind me 1 week and 1 day before my exam",
+    "expected_action": "set_exam_reminders",
+    "expected_reply": "Select both reminder options in the draft."
+  },
+  {
+    "category": "exams",
+    "language": "banglish",
+    "user": "porikkha kobe?",
+    "expected_action": "show_exams",
+    "expected_reply": "Nijer save kora exam date dekhabe, baniye bolbe na."
+  },
+  {
+    "category": "exams",
+    "language": "bn",
+    "user": "পরীক্ষা শেষ হলে কী হবে?",
+    "expected_action": "answer_exam_question",
+    "expected_reply": "পরীক্ষা সম্পন্ন হিসেবে রাখা যাবে বলবে।"
+  },
+  {
+    "category": "exams",
+    "language": "en",
+    "user": "Can I edit an exam date?",
+    "expected_action": "guide_edit_exam",
+    "expected_reply": "Explain edit from the exam card."
+  },
+  {
+    "category": "exams",
+    "language": "banglish",
+    "user": "exam er age alarm bajbe to?",
+    "expected_action": "answer_exam_alarm",
+    "expected_reply": "Hya, age bajbe; exam hall-e bajbe na bolbe."
+  },
+  {
+    "category": "exams",
+    "language": "bn",
+    "user": "একই দিনে দুটি পরীক্ষা আছে",
+    "expected_action": "create_exam_draft",
+    "expected_reply": "দুটি আলাদা পরীক্ষার খসড়া তৈরি করবে।"
+  },
+  {
+    "category": "exams",
+    "language": "en",
+    "user": "Show exams this month",
+    "expected_action": "show_exams",
+    "expected_reply": "List this month's saved exams."
+  },
+  {
+    "category": "exams",
+    "language": "banglish",
+    "user": "routine er chhobi clear na",
+    "expected_action": "ask_better_photo",
+    "expected_reply": "Aro clear chhobi dite bolbe."
+  },
+  {
+    "category": "expenses",
+    "language": "banglish",
+    "user": "ajke rickshaw vara 60 taka khoroch",
+    "expected_action": "create_expense_draft",
+    "expected_reply": "Rickshaw vara 60 taka expense draft dekhabe."
+  },
+  {
+    "category": "expenses",
+    "language": "bn",
+    "user": "আজ বাজারে ৫০০ টাকা খরচ হয়েছে",
+    "expected_action": "create_expense_draft",
+    "expected_reply": "বাজার ৫০০ টাকার খরচের খসড়া দেখাবে।"
+  },
+  {
+    "category": "expenses",
+    "language": "en",
+    "user": "I spent 200 taka on lunch today",
+    "expected_action": "create_expense_draft",
+    "expected_reply": "Create a lunch expense draft of 200 taka."
+  },
+  {
+    "category": "expenses",
+    "language": "banglish",
+    "user": "ei mashe mot khoroch koto?",
+    "expected_action": "show_monthly_expenses",
+    "expected_reply": "Ei masher mot khoroch dekhabe."
+  },
+  {
+    "category": "expenses",
+    "language": "bn",
+    "user": "আজকের খরচ দেখাও",
+    "expected_action": "show_daily_expenses",
+    "expected_reply": "আজকের সব খরচ ও মোট দেখাবে।"
+  },
+  {
+    "category": "expenses",
+    "language": "en",
+    "user": "Show my expenses by place",
+    "expected_action": "show_expense_groups",
+    "expected_reply": "Group expenses by the user's own written place/category."
+  },
+  {
+    "category": "expenses",
+    "language": "banglish",
+    "user": "calculator diye hisab kore khoroch boshao",
+    "expected_action": "open_expense_calculator",
+    "expected_reply": "Calculator khule amount use korar option dibe."
+  },
+  {
+    "category": "expenses",
+    "language": "bn",
+    "user": "খরচের জায়গা নিজের মতো লিখতে পারব?",
+    "expected_action": "answer_expense_question",
+    "expected_reply": "হ্যাঁ, নিজের ভাষায় লিখলে ঠিক সেভাবেই থাকবে বলবে।"
+  },
+  {
+    "category": "expenses",
+    "language": "en",
+    "user": "Can I edit an expense?",
+    "expected_action": "guide_edit_expense",
+    "expected_reply": "Explain editing from the expense list."
+  },
+  {
+    "category": "expenses",
+    "language": "banglish",
+    "user": "vul khoroch delete korbo",
+    "expected_action": "guide_delete_expense",
+    "expected_reply": "Delete option dekhiye confirm korte bolbe."
+  },
+  {
+    "category": "expenses",
+    "language": "bn",
+    "user": "গত মাসের খরচ কত ছিল?",
+    "expected_action": "show_monthly_expenses",
+    "expected_reply": "গত মাসের মোট ও তালিকা দেখাবে।"
+  },
+  {
+    "category": "expenses",
+    "language": "en",
+    "user": "Add bus fare 40 taka",
+    "expected_action": "create_expense_draft",
+    "expected_reply": "Create a bus fare expense draft."
+  },
+  {
+    "category": "expenses",
+    "language": "banglish",
+    "user": "khata kolom 120 taka",
+    "expected_action": "create_expense_draft",
+    "expected_reply": "Khata kolom 120 taka draft banabe; date na thakle aj dhore confirm chaibe."
+  },
+  {
+    "category": "jobs",
+    "language": "bn",
+    "user": "সরকারি চাকরির সার্কুলার কোথায় পাব?",
+    "expected_action": "show_job_sources",
+    "expected_reply": "যাচাইকৃত অফিশিয়াল লিংকের তালিকা দেখাবে।"
+  },
+  {
+    "category": "jobs",
+    "language": "banglish",
+    "user": "bank job er link dao",
+    "expected_action": "show_job_sources",
+    "expected_reply": "Bank category-r official link dekhabe."
+  },
+  {
+    "category": "jobs",
+    "language": "en",
+    "user": "Where can I apply for government jobs?",
+    "expected_action": "show_job_sources",
+    "expected_reply": "Show official sources and say apply on the official site."
+  },
+  {
+    "category": "jobs",
+    "language": "banglish",
+    "user": "ekhane thekei apply korte parbo?",
+    "expected_action": "answer_job_question",
+    "expected_reply": "Na, official website-e apply korte hobe; ekhane record rakha jabe bolbe."
+  },
+  {
+    "category": "jobs",
+    "language": "bn",
+    "user": "আমি একটি চাকরিতে আবেদন করেছি, রেকর্ড রাখো",
+    "expected_action": "create_job_application_record",
+    "expected_reply": "আবেদনের তথ্য নিয়ে রেকর্ডের খসড়া দেখাবে।"
+  },
+  {
+    "category": "jobs",
+    "language": "en",
+    "user": "Track my job application deadline",
+    "expected_action": "create_job_application_record",
+    "expected_reply": "Ask for post, deadline and status, then save after confirm."
+  },
+  {
+    "category": "jobs",
+    "language": "banglish",
+    "user": "deadline sesh howar age reminder dao",
+    "expected_action": "set_job_reminder",
+    "expected_reply": "Application deadline-er age reminder option dibe."
+  },
+  {
+    "category": "jobs",
+    "language": "bn",
+    "user": "কোন লিংকগুলো যাচাই করা?",
+    "expected_action": "show_job_sources",
+    "expected_reply": "শুধু যাচাইকৃত লিংক ব্যবহারকারীকে দেখাবে।"
+  },
+  {
+    "category": "jobs",
+    "language": "en",
+    "user": "Show railway job sources",
+    "expected_action": "show_job_sources",
+    "expected_reply": "Filter job sources by railway category."
+  },
+  {
+    "category": "jobs",
+    "language": "banglish",
+    "user": "primary teacher circular kothay?",
+    "expected_action": "show_job_sources",
+    "expected_reply": "Related official source khuje dekhabe."
+  },
+  {
+    "category": "jobs",
+    "language": "bn",
+    "user": "আবেদনের অবস্থা বদলাব কীভাবে?",
+    "expected_action": "guide_job_status",
+    "expected_reply": "রেকর্ড খুলে status বদলানোর নিয়ম বলবে।"
+  },
+  {
+    "category": "jobs",
+    "language": "en",
+    "user": "Save this job for later",
+    "expected_action": "save_job",
+    "expected_reply": "Save the selected job source for the user."
+  },
+  {
+    "category": "jobs",
+    "language": "banglish",
+    "user": "vua circular bujhbo kivhabe?",
+    "expected_action": "answer_job_question",
+    "expected_reply": "Official website chara apply na korte bolbe."
+  },
+  {
+    "category": "documents",
+    "language": "bn",
+    "user": "আমার সার্টিফিকেট আপলোড করব",
+    "expected_action": "guide_document_upload",
+    "expected_reply": "Drive connect থাকলে আপলোডের ধাপ বলবে।"
+  },
+  {
+    "category": "documents",
+    "language": "banglish",
+    "user": "pdf upload korte chai",
+    "expected_action": "guide_document_upload",
+    "expected_reply": "Documents page theke PDF upload korte bolbe."
+  },
+  {
+    "category": "documents",
+    "language": "en",
+    "user": "Where are my documents saved?",
+    "expected_action": "answer_document_question",
+    "expected_reply": "Say documents stay in the user's own Google Drive."
+  },
+  {
+    "category": "documents",
+    "language": "banglish",
+    "user": "drive connect na kore upload hobe?",
+    "expected_action": "answer_document_question",
+    "expected_reply": "Na, age Drive connect korte hobe; sundor warning dekhabe."
+  },
+  {
+    "category": "documents",
+    "language": "bn",
+    "user": "ড্রাইভ ভরে গেলে কী হবে?",
+    "expected_action": "answer_document_question",
+    "expected_reply": "ড্রাইভে জায়গা নেই বলে সতর্কবার্তা দেখাবে।"
+  },
+  {
+    "category": "documents",
+    "language": "en",
+    "user": "Can admin see my documents?",
+    "expected_action": "answer_privacy_question",
+    "expected_reply": "No, admin cannot see private documents."
+  },
+  {
+    "category": "documents",
+    "language": "banglish",
+    "user": "profile photo upload korbo",
+    "expected_action": "guide_photo_upload",
+    "expected_reply": "Gallery/camera theke photo select korte bolbe, URL chaibe na."
+  },
+  {
+    "category": "documents",
+    "language": "bn",
+    "user": "স্বাক্ষরের ছবি দিতে চাই",
+    "expected_action": "guide_photo_upload",
+    "expected_reply": "স্বাক্ষরের ছবি আপলোড ও preview দেখাবে।"
+  },
+  {
+    "category": "documents",
+    "language": "en",
+    "user": "Delete a document",
+    "expected_action": "guide_delete_document",
+    "expected_reply": "Explain delete and confirmation."
+  },
+  {
+    "category": "documents",
+    "language": "banglish",
+    "user": "note likhe rakho",
+    "expected_action": "create_note_draft",
+    "expected_reply": "Note-er lekha niye draft dekhabe."
+  },
+  {
+    "category": "documents",
+    "language": "bn",
+    "user": "আমার নোটগুলো দেখাও",
+    "expected_action": "show_notes",
+    "expected_reply": "সংরক্ষিত নোটের তালিকা দেখাবে।"
+  },
+  {
+    "category": "documents",
+    "language": "en",
+    "user": "Download my certificate",
+    "expected_action": "guide_document_download",
+    "expected_reply": "Guide to open/download from Documents."
+  },
+  {
+    "category": "documents",
+    "language": "banglish",
+    "user": "chhobi clear rekhe upload hobe?",
+    "expected_action": "answer_photo_question",
+    "expected_reply": "Chhobi chhoto holeo porishkar dekha jabe bolbe."
+  },
+  {
+    "category": "calendar_drive",
+    "language": "bn",
+    "user": "Google Calendar connect করব কীভাবে?",
+    "expected_action": "guide_calendar_connect",
+    "expected_reply": "প্রথমবার অনুমতির কারণ বুঝিয়ে connect করতে বলবে।"
+  },
+  {
+    "category": "calendar_drive",
+    "language": "banglish",
+    "user": "calendar e reminder jabe?",
+    "expected_action": "answer_calendar_question",
+    "expected_reply": "Connect thakle Google Calendar-e reminder jabe bolbe."
+  },
+  {
+    "category": "calendar_drive",
+    "language": "en",
+    "user": "Why does Google ask permission again?",
+    "expected_action": "answer_calendar_question",
+    "expected_reply": "Explain the short-lived Google permission honestly."
+  },
+  {
+    "category": "calendar_drive",
+    "language": "banglish",
+    "user": "drive connect korte voy lagche",
+    "expected_action": "answer_drive_privacy",
+    "expected_reply": "Sudhu app-er toiri file access hobe bujhiye bolbe."
+  },
+  {
+    "category": "calendar_drive",
+    "language": "bn",
+    "user": "Calendar disconnect করব",
+    "expected_action": "guide_disconnect",
+    "expected_reply": "Google Account থেকে access বন্ধ করার নিয়ম বলবে।"
+  },
+  {
+    "category": "calendar_drive",
+    "language": "en",
+    "user": "Will my task sync if I edit it?",
+    "expected_action": "answer_calendar_question",
+    "expected_reply": "Yes, linked calendar event updates after edit."
+  },
+  {
+    "category": "calendar_drive",
+    "language": "banglish",
+    "user": "task delete korle calendar thekeo jabe?",
+    "expected_action": "answer_calendar_question",
+    "expected_reply": "Linked event thakle delete sync hobe bolbe."
+  },
+  {
+    "category": "calendar_drive",
+    "language": "bn",
+    "user": "Drive-এর ফোল্ডারের নাম কী?",
+    "expected_action": "answer_drive_question",
+    "expected_reply": "নিজের Drive-এ সময়মতো ফোল্ডারে থাকবে বলবে।"
+  },
+  {
+    "category": "calendar_drive",
+    "language": "en",
+    "user": "Connect Google Drive",
+    "expected_action": "guide_drive_connect",
+    "expected_reply": "Explain permission first, then start connection."
+  },
+  {
+    "category": "calendar_drive",
+    "language": "banglish",
+    "user": "google warning dekhacche",
+    "expected_action": "answer_google_warning",
+    "expected_reply": "App verification baki thakle warning aste pare; nijer app hole continue korar niyom bolbe."
+  },
+  {
+    "category": "calendar_drive",
+    "language": "bn",
+    "user": "Calendar ছাড়া reminder পাব?",
+    "expected_action": "answer_calendar_question",
+    "expected_reply": "অ্যাপ খোলা থাকলে reminder পাবেন; বন্ধ থাকলে Calendar ভালো বলবে।"
+  },
+  {
+    "category": "calendar_drive",
+    "language": "en",
+    "user": "Can I use the app without Google?",
+    "expected_action": "answer_google_question",
+    "expected_reply": "Yes, core features work; Drive documents need Drive."
+  },
+  {
+    "category": "calendar_drive",
+    "language": "banglish",
+    "user": "permission diyechi, ekhn ki hobe?",
+    "expected_action": "answer_google_question",
+    "expected_reply": "Ekhon theke save korlei sync hobe bolbe."
+  },
+  {
+    "category": "account",
+    "language": "bn",
+    "user": "অ্যাকাউন্ট খুলব কীভাবে?",
+    "expected_action": "guide_signup",
+    "expected_reply": "ইমেইল বা Google দিয়ে অ্যাকাউন্ট খোলার ধাপ বলবে।"
+  },
+  {
+    "category": "account",
+    "language": "banglish",
+    "user": "password vule gechi",
+    "expected_action": "guide_password_reset",
+    "expected_reply": "Forgot password theke reset korte bolbe."
+  },
+  {
+    "category": "account",
+    "language": "en",
+    "user": "How do I verify my email?",
+    "expected_action": "guide_email_verify",
+    "expected_reply": "Explain checking inbox/spam and opening the link."
+  },
+  {
+    "category": "account",
+    "language": "banglish",
+    "user": "verification mail ashe nai",
+    "expected_action": "guide_email_verify",
+    "expected_reply": "Spam check ar resend korte bolbe."
+  },
+  {
+    "category": "account",
+    "language": "bn",
+    "user": "Google দিয়ে login করব",
+    "expected_action": "guide_google_login",
+    "expected_reply": "Google login বাটন ব্যবহার করতে বলবে।"
+  },
+  {
+    "category": "account",
+    "language": "en",
+    "user": "Change my profile name",
+    "expected_action": "guide_profile",
+    "expected_reply": "Guide to Settings profile edit."
+  },
+  {
+    "category": "account",
+    "language": "banglish",
+    "user": "language Bangla korbo",
+    "expected_action": "guide_language",
+    "expected_reply": "Language toggle theke Bangla select korte bolbe."
+  },
+  {
+    "category": "account",
+    "language": "bn",
+    "user": "Dark mode চালু করব",
+    "expected_action": "guide_theme",
+    "expected_reply": "থিম বাটন থেকে dark mode চালু করতে বলবে।"
+  },
+  {
+    "category": "account",
+    "language": "en",
+    "user": "Is my data private?",
+    "expected_action": "answer_privacy_question",
+    "expected_reply": "Yes, each user sees only their own records."
+  },
+  {
+    "category": "account",
+    "language": "banglish",
+    "user": "admin amar task dekhte parbe?",
+    "expected_action": "answer_privacy_question",
+    "expected_reply": "Na, admin private task dekhte parbe na."
+  },
+  {
+    "category": "account",
+    "language": "bn",
+    "user": "Logout করব কীভাবে?",
+    "expected_action": "guide_logout",
+    "expected_reply": "Profile menu থেকে logout করতে বলবে।"
+  },
+  {
+    "category": "account",
+    "language": "en",
+    "user": "Delete my account",
+    "expected_action": "guide_account_delete",
+    "expected_reply": "Explain account deletion carefully and confirm first."
+  },
+  {
+    "category": "account",
+    "language": "banglish",
+    "user": "photo change korbo",
+    "expected_action": "guide_profile_photo",
+    "expected_reply": "Settings theke gallery/camera photo dite bolbe."
+  },
+  {
+    "category": "pwa",
+    "language": "bn",
+    "user": "অ্যাপ ইনস্টল করব কীভাবে?",
+    "expected_action": "guide_install",
+    "expected_reply": "Install App বাটন বা browser menu থেকে install করতে বলবে।"
+  },
+  {
+    "category": "pwa",
+    "language": "banglish",
+    "user": "phone e app banano jabe?",
+    "expected_action": "guide_install",
+    "expected_reply": "Hya, home screen-e install kora jabe bolbe."
+  },
+  {
+    "category": "pwa",
+    "language": "en",
+    "user": "Install on iPhone",
+    "expected_action": "guide_install_ios",
+    "expected_reply": "Safari Share then Add to Home Screen steps."
+  },
+  {
+    "category": "pwa",
+    "language": "banglish",
+    "user": "play store e ache?",
+    "expected_action": "answer_pwa_question",
+    "expected_reply": "Play Store lagbe na, website thekei install hobe."
+  },
+  {
+    "category": "pwa",
+    "language": "bn",
+    "user": "Offline চলবে?",
+    "expected_action": "answer_pwa_question",
+    "expected_reply": "কিছু অংশ offline খুলবে, data sync-এর জন্য internet লাগবে বলবে।"
+  },
+  {
+    "category": "pwa",
+    "language": "en",
+    "user": "Why is the old version showing?",
+    "expected_action": "guide_refresh",
+    "expected_reply": "Close and reopen the app to load the new version."
+  },
+  {
+    "category": "pwa",
+    "language": "banglish",
+    "user": "notification on korbo",
+    "expected_action": "guide_notifications",
+    "expected_reply": "Browser/app notification permission on korte bolbe."
+  },
+  {
+    "category": "pwa",
+    "language": "bn",
+    "user": "Alarm শব্দ হচ্ছে না",
+    "expected_action": "explain_alarm_limits",
+    "expected_reply": "Silent mode ও Do Not Disturb check করতে বলবে।"
+  },
+  {
+    "category": "pwa",
+    "language": "en",
+    "user": "Add to home screen on Android",
+    "expected_action": "guide_install_android",
+    "expected_reply": "Use Install App or Chrome menu."
+  },
+  {
+    "category": "pwa",
+    "language": "banglish",
+    "user": "app slow lagche",
+    "expected_action": "guide_troubleshoot",
+    "expected_reply": "Refresh, internet check ar reopen korte bolbe."
+  },
+  {
+    "category": "pwa",
+    "language": "bn",
+    "user": "কম্পিউটারে চলবে?",
+    "expected_action": "answer_pwa_question",
+    "expected_reply": "হ্যাঁ, website ও install দুটোই চলবে বলবে।"
+  },
+  {
+    "category": "pwa",
+    "language": "en",
+    "user": "Update the app",
+    "expected_action": "guide_refresh",
+    "expected_reply": "Reopen the app; it updates from the website."
+  },
+  {
+    "category": "pwa",
+    "language": "banglish",
+    "user": "icon change hoy nai",
+    "expected_action": "guide_refresh",
+    "expected_reply": "App close kore abar khulte bolbe; dorkar hole reinstall."
+  },
+  {
+    "category": "corrections",
+    "language": "banglish",
+    "user": "27 tarik hbe",
+    "expected_action": "correct_last_draft",
+    "expected_reply": "Ager alarm/task draft-er date 27 kore dekhabe."
+  },
+  {
+    "category": "corrections",
+    "language": "bn",
+    "user": "না, আগামীকাল হবে",
+    "expected_action": "correct_last_draft",
+    "expected_reply": "আগের খসড়ার তারিখ আগামীকাল করে দেবে।"
+  },
+  {
+    "category": "corrections",
+    "language": "en",
+    "user": "No, make it 10 AM",
+    "expected_action": "correct_last_draft",
+    "expected_reply": "Update the last draft time to 10 AM."
+  },
+  {
+    "category": "corrections",
+    "language": "banglish",
+    "user": "time ta 8:20 na 8:30 hbe",
+    "expected_action": "correct_last_draft",
+    "expected_reply": "Time 8:30 kore draft abar dekhabe."
+  },
+  {
+    "category": "corrections",
+    "language": "bn",
+    "user": "নামটা বদলে দাও",
+    "expected_action": "ask_clarification",
+    "expected_reply": "নতুন নাম কী হবে জিজ্ঞাসা করবে।"
+  },
+  {
+    "category": "corrections",
+    "language": "en",
+    "user": "Cancel that",
+    "expected_action": "cancel_draft",
+    "expected_reply": "Cancel the unconfirmed draft and confirm cancellation."
+  },
+  {
+    "category": "corrections",
+    "language": "banglish",
+    "user": "vul hoyeche, abar bolo",
+    "expected_action": "repeat_last",
+    "expected_reply": "Ager kotha shohoj kore abar bolbe."
+  },
+  {
+    "category": "corrections",
+    "language": "bn",
+    "user": "আমি সেটা বলিনি",
+    "expected_action": "ask_clarification",
+    "expected_reply": "দুঃখ প্রকাশ করে ঠিকটা আবার লিখতে বলবে।"
+  },
+  {
+    "category": "corrections",
+    "language": "en",
+    "user": "Change the date to Friday",
+    "expected_action": "correct_last_draft",
+    "expected_reply": "Update draft date to the coming Friday."
+  },
+  {
+    "category": "corrections",
+    "language": "banglish",
+    "user": "reminder lagbe na",
+    "expected_action": "correct_last_draft",
+    "expected_reply": "Draft theke reminder off kore dekhabe."
+  },
+  {
+    "category": "corrections",
+    "language": "bn",
+    "user": "আরেকটা reminder যোগ করো",
+    "expected_action": "correct_last_draft",
+    "expected_reply": "আরেকটি reminder option যোগ করবে।"
+  },
+  {
+    "category": "corrections",
+    "language": "en",
+    "user": "That is wrong",
+    "expected_action": "ask_clarification",
+    "expected_reply": "Ask what should be corrected."
+  },
+  {
+    "category": "corrections",
+    "language": "banglish",
+    "user": "thik ache save koro",
+    "expected_action": "confirm_draft",
+    "expected_reply": "Draft thakle confirm/save korbe."
+  }
+]

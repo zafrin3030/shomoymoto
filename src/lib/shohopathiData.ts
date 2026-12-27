@@ -123,13 +123,13 @@ export async function fetchRealTodayPlanReply(isBn: boolean): Promise<Shohopathi
  * Reads real Firestore upcoming tasks, exams, and alarms only.
  * Returns honest empty state if nothing exists.
  */
-export async function fetchRealDeadlinesReply(isBn: boolean): Promise<ShohopathiQueryReply> {
+export async function fetchRealDeadlinesReply(isBn: boolean, schedule = false): Promise<ShohopathiQueryReply> {
   if (!auth.currentUser) {
     return {
       needsSignIn: true,
       text: isBn
-        ? 'আপনার আসন্ন ডেডলাইন, পরীক্ষা ও অ্যালার্ম দেখতে অনুগ্রহ করে আগে লগইন করুন।'
-        : 'Please sign in to view your upcoming deadlines, exams, and alarms.',
+        ? 'আপনার সূচি দেখতে অনুগ্রহ করে আগে লগইন করুন।'
+        : 'Please sign in to view your schedule.',
     };
   }
 
@@ -185,15 +185,21 @@ export async function fetchRealDeadlinesReply(isBn: boolean): Promise<Shohopathi
     return {
       isEmpty: true,
       text: isBn
-        ? 'এখনো কোনো আসন্ন ডেডলাইন, পরীক্ষা বা অ্যালার্ম যোগ করা হয়নি।'
-        : 'No upcoming deadlines, exams, or alarms have been added yet.',
+        ? 'আপনার সূচিতে এখনো কোনো কাজ, পরীক্ষা বা অ্যালার্ম যোগ করা হয়নি।'
+        : 'Your schedule is empty — no tasks, exams, or alarms added yet.',
     };
   }
 
   rows.sort((a, b) => a.sortMs - b.sortMs);
   const top = rows.slice(0, 12).map((r) => r.line);
-  const header = isBn ? 'আপনার আসন্ন ডেডলাইন ও অ্যালার্ম:' : 'Your upcoming deadlines & alarms:';
+  const header = schedule
+    ? (isBn ? 'আপনার সূচি:' : 'Your schedule:')
+    : (isBn ? 'আপনার আসন্ন ডেডলাইন ও অ্যালার্ম:' : 'Your upcoming deadlines & alarms:');
   return { text: [header, ...top].join('\n') };
+}
+
+export function fetchRealScheduleReply(isBn: boolean): Promise<ShohopathiQueryReply> {
+  return fetchRealDeadlinesReply(isBn, true);
 }
 
 /**
@@ -215,7 +221,7 @@ export async function saveTaskDraftToFirestore(
   const id = await createTask({
     title: draft.title.trim(),
     description: desc,
-    category: 'Personal',
+    category: '',
     priority: 'medium',
     status: 'pending',
     timezone: DHAKA_TZ,

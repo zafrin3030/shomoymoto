@@ -250,10 +250,20 @@ export function parseWakeAlarmPhrase(
   } else if (/\b(porshu|poroshu|parshu|day after tomorrow)\b|(আগামী পরশু|পরশু)/.test(lower)) {
     target.setDate(target.getDate() + 2);
     explicitDateMatched = true;
+  } else if (/\b(\d{1,2})\s*(tarik|tarikh|tarike|date)\b|(\d{1,2})\s*তারিখ/.test(lower)) {
+    const day = Number((lower.match(/\b(\d{1,2})\s*(?:tarik|tarikh|tarike|date)\b/) || lower.match(/(\d{1,2})\s*তারিখ/))?.[1]);
+    if (day >= 1 && day <= 31) {
+      target.setDate(day);
+      if (target.getTime() <= now.getTime()) target.setMonth(target.getMonth() + 1);
+    }
+    explicitDateMatched = true;
   } else if (
     /\b(kal|klk|kalk|kalker|kalkey|tomorrow|tommorow)\b|(আগামীকাল|কালকে|কাল)/.test(lower)
   ) {
-    target.setDate(target.getDate() + 1);
+    // After midnight, "klk sokal" usually means this coming morning (today).
+    if (!(now.getHours() < 5 && isMorning && target.getTime() > now.getTime())) {
+      target.setDate(target.getDate() + 1);
+    }
     explicitDateMatched = true;
   } else if (/\b(aj|ajke|aaj|today)\b|(আজকে|আজ)/.test(lower)) {
     explicitDateMatched = true;

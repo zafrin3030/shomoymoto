@@ -22,7 +22,6 @@ import { DashboardPage } from './features/dashboard/DashboardPage';
 import { TasksPage } from './features/tasks/TasksPage';
 import { CalendarPage } from './features/calendar/CalendarPage';
 import { DocumentsPage } from './features/documents/DocumentsPage';
-import { CircularsView } from './features/circulars/CircularsPage';
 import { JobSourcesView } from './features/sources/JobSourcesPage';
 import { NotificationsPage } from './features/notifications/NotificationsPage';
 import { SettingsPage } from './features/settings/SettingsPage';
@@ -147,7 +146,7 @@ export default function App() {
                 />
                 <Route path="/privacy" element={<LegalPage kind="privacy" />} />
                 <Route path="/terms" element={<LegalPage kind="terms" />} />
-                <Route path="/circulars" element={<CircularsView />} />
+                <Route path="/circulars" element={<Navigate to="/sources" replace />} />
                 <Route path="/sources" element={<JobSourcesView />} />
                 <Route path="/admin" element={<AdminEntryRoute />} />
 
@@ -204,7 +203,7 @@ export default function App() {
                   <Route path="calendar" element={<CalendarPage />} />
                   <Route path="academic" element={<CalendarPage />} />
                   <Route path="documents" element={<DocumentsPage />} />
-                  <Route path="circulars" element={<CircularsView embedded />} />
+                  <Route path="circulars" element={<Navigate to="/app/sources" replace />} />
                   <Route path="sources" element={<JobSourcesView embedded />} />
                   <Route path="career" element={<JobSourcesView embedded />} />
                   <Route path="reports" element={<TasksPage />} />

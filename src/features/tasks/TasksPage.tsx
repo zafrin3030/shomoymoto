@@ -10,6 +10,8 @@ import {
   PenLine,
   Plus,
   Sparkles,
+  ChevronDown,
+  Minus,
   RotateCcw,
   Trash2,
 } from 'lucide-react';
@@ -21,6 +23,7 @@ import {
   useAlarms,
 } from '../../lib/alarms';
 import {
+  clearTaskCategory,
   createTask,
   listTasks,
   setGoogleCalendarConnectionState,
@@ -121,6 +124,11 @@ export function TasksPage() {
   const [formError, setFormError] = useState('');
 
   const [deleteTarget, setDeleteTarget] = useState<TaskRecord | null>(null);
+  const [completeTarget, setCompleteTarget] = useState<TaskRecord | null>(null);
+  const [completing, setCompleting] = useState(false);
+  const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
+  const [removeCategoryTarget, setRemoveCategoryTarget] = useState<string | null>(null);
+  const [removingCategory, setRemovingCategory] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   // Controlled form state
@@ -424,7 +432,12 @@ export function TasksPage() {
     }
   };
 
-  const handleToggleComplete = async (task: TaskRecord) => {
+  const handleToggleComplete = (task: TaskRecord) => {
+    if (task.status !== 'completed') { setCompleteTarget(task); return; }
+    void doToggleComplete(task);
+  };
+
+  const doToggleComplete = async (task: TaskRecord) => {
     const nextStatus: TaskStatus = task.status === 'completed' ? 'pending' : 'completed';
     try {
       await setTaskStatus(task.id, task.title, nextStatus);
@@ -512,6 +525,22 @@ export function TasksPage() {
     } finally {
       setDeleting(false);
     }
+  };
+
+  const handleRemoveCategory = async () => {
+    if (!removeCategoryTarget) return;
+    const key = normalizeTaskCategoryKey(removeCategoryTarget);
+    const affected = tasks.filter((task) => normalizeTaskCategoryKey(task.category) === key);
+    setRemovingCategory(true);
+    try {
+      await Promise.all(affected.map((task) => clearTaskCategory(task.id)));
+      if (normalizeTaskCategoryKey(selectedCategory) === key) setSelectedCategory('');
+      setRemoveCategoryTarget(null);
+      pushToast(language === 'bn' ? 'ক্যাটাগরি সরানো হয়েছে।' : 'Category removed.', 'success');
+      await fetchInitial();
+    } catch {
+      pushToast(language === 'bn' ? 'ক্যাটাগরি সরানো যায়নি। আবার চেষ্টা করুন।' : 'Could not remove the category. Please try again.', 'error');
+    } finally { setRemovingCategory(false); }
   };
 
   const userCategoryChips = useMemo(() => getUserTaskCategoryChips(tasks, 12), [tasks]);
@@ -624,35 +653,36 @@ export function TasksPage() {
       />
 
       {userCategoryChips.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2" aria-label={isBn ? 'ক্যাটাগরি ফিল্টার' : 'Category filters'}>
-          <button
-            type="button"
-            onClick={() => setSelectedCategory('')}
-            className={`sm-nav-item rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${
-              !selectedCategory
-                ? 'border-transparent bg-brand-gradient text-[#FFFFFF]'
-                : 'border-[#DCE6EF] bg-[#FFFFFF] text-[#334E68] hover:border-[#1E88E5]/35 dark:border-[#1B3350] dark:bg-[#0C1B2E] dark:text-white/85 dark:hover:border-white/30'
-            }`}
-          >
-            {isBn ? 'সব ক্যাটাগরি' : 'All categories'}
+        <div className="relative inline-block" aria-label={isBn ? 'ক্যাটাগরি ফিল্টার' : 'Category filter'}>
+          <button type="button" onClick={() => setCategoryMenuOpen((v) => !v)} aria-haspopup="listbox" aria-expanded={categoryMenuOpen}
+            className="flex min-h-[44px] items-center gap-2 rounded-full border border-[#DCE6EF] bg-[#FFFFFF] px-4 text-[14px] font-semibold text-[#102A43] dark:border-[#1B3350] dark:bg-[#0C1B2E] dark:text-[#FFFFFF]">
+            {selectedCategory || (isBn ? 'সব ক্যাটাগরি' : 'All categories')}
+            <ChevronDown className="h-4 w-4" aria-hidden="true" />
           </button>
-          {userCategoryChips.map((chip) => {
-            const active = normalizeTaskCategoryKey(selectedCategory) === normalizeTaskCategoryKey(chip);
-            return (
-              <button
-                key={normalizeTaskCategoryKey(chip)}
-                type="button"
-                onClick={() => setSelectedCategory(active ? '' : chip)}
-                className={`sm-nav-item rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${
-                  active
-                    ? 'border-transparent bg-brand-gradient text-[#FFFFFF]'
-                    : 'border-[#DCE6EF] bg-[#FFFFFF] text-[#334E68] hover:border-[#1E88E5]/35 dark:border-[#1B3350] dark:bg-[#0C1B2E] dark:text-white/85 dark:hover:border-white/30'
-                }`}
-              >
-                {chip}
+          {categoryMenuOpen && (
+            <div role="listbox" className="absolute left-0 z-30 mt-2 min-w-[240px] rounded-[20px] border border-[#DCE6EF] bg-[#FFFFFF] p-2 shadow-lg dark:border-[#1B3350] dark:bg-[#0C1B2E]">
+              <button type="button" role="option" aria-selected={!selectedCategory}
+                onClick={() => { setSelectedCategory(''); setCategoryMenuOpen(false); }}
+                className="flex w-full items-center rounded-full px-3.5 py-2.5 text-left text-[14px] font-semibold hover:bg-[#1E88E5]/8 dark:hover:bg-white/10">
+                {isBn ? 'সব ক্যাটাগরি' : 'All categories'}
               </button>
-            );
-          })}
+              {userCategoryChips.map((chip) => (
+                <div key={normalizeTaskCategoryKey(chip)} className="flex items-center gap-1">
+                  <button type="button" role="option" aria-selected={normalizeTaskCategoryKey(selectedCategory) === normalizeTaskCategoryKey(chip)}
+                    onClick={() => { setSelectedCategory(chip); setCategoryMenuOpen(false); }}
+                    className="flex-1 rounded-full px-3.5 py-2.5 text-left text-[14px] font-semibold hover:bg-[#1E88E5]/8 dark:hover:bg-white/10">
+                    {chip}
+                  </button>
+                  <button type="button" aria-label={isBn ? `${chip} ক্যাটাগরি সরান` : `Remove ${chip} category`}
+                    title={isBn ? 'ক্যাটাগরি সরান' : 'Remove category'}
+                    onClick={() => { setCategoryMenuOpen(false); setRemoveCategoryTarget(chip); }}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#5B7186] hover:bg-red-50 hover:text-red-600 dark:text-[#9FB3C8] dark:hover:bg-white/10">
+                    <Minus className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -1049,6 +1079,31 @@ export function TasksPage() {
         loading={consentLoading}
       />
 
+      <ConfirmModal
+        open={Boolean(completeTarget)}
+        onClose={() => setCompleteTarget(null)}
+        onConfirm={() => {
+          if (!completeTarget) return;
+          setCompleting(true);
+          void doToggleComplete(completeTarget).finally(() => { setCompleting(false); setCompleteTarget(null); });
+        }}
+        title={isBn ? 'আপনি কি নিশ্চিত?' : 'Are you sure?'}
+        description={isBn ? `"${completeTarget?.title ?? ''}" কাজটি সম্পন্ন হিসেবে চিহ্নিত করবেন?` : `Mark "${completeTarget?.title ?? ''}" as completed?`}
+        confirmLabel={isBn ? 'হ্যাঁ' : 'Yes'}
+        cancelLabel={isBn ? 'না' : 'No'}
+        loading={completing}
+        tone="primary"
+      />
+      <ConfirmModal
+        open={Boolean(removeCategoryTarget)}
+        onClose={() => setRemoveCategoryTarget(null)}
+        onConfirm={() => void handleRemoveCategory()}
+        title={isBn ? 'আপনি কি নিশ্চিত?' : 'Are you sure?'}
+        description={isBn ? `"${removeCategoryTarget ?? ''}" ক্যাটাগরি আপনার সব কাজ থেকে সরানো হবে। কাজগুলো থাকবে।` : `Remove the "${removeCategoryTarget ?? ''}" category from all your tasks? The tasks will stay.`}
+        confirmLabel={isBn ? 'হ্যাঁ, সরান' : 'Yes, remove'}
+        cancelLabel={isBn ? 'না' : 'No'}
+        loading={removingCategory}
+      />
       <ConfirmModal
         open={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}

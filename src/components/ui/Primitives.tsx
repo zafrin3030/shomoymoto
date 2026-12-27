@@ -293,31 +293,7 @@ export function SkeletonRows({ count = 4 }: { count?: number }) {
 export function BrandMark({ label }: { label: string }) {
   return (
     <span className="inline-flex items-center gap-2 whitespace-nowrap shrink-0">
-      <svg
-        width="28"
-        height="28"
-        viewBox="0 0 28 28"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-hidden="true"
-        className="shrink-0"
-      >
-        <defs>
-          <linearGradient id="smBrandMarkGrad" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#1E88E5" />
-            <stop offset="100%" stopColor="#29B6F6" />
-          </linearGradient>
-        </defs>
-        <rect width="28" height="28" rx="9" fill="url(#smBrandMarkGrad)" />
-        <path
-          d="M14 7V14L18.5 16.5"
-          stroke="#FFFFFF"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle cx="14" cy="14" r="7.5" stroke="#FFFFFF" strokeWidth="1.8" strokeDasharray="32 10" />
-      </svg>
+      <img src="/logo.png" alt="" className="h-9 w-9 shrink-0 rounded-[10px] object-cover" />
       <span className="text-[19px] leading-none font-bold tracking-normal">{label}</span>
     </span>
   );

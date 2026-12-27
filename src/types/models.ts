@@ -16,7 +16,6 @@ export type JobType =
   | 'remote'
   | 'other';
 
-export type CircularStatus = 'pending' | 'approved' | 'rejected' | 'expired' | 'archived';
 
 export type ActivityAction =
   | 'task_created'
@@ -149,35 +148,6 @@ export interface ActivityLogRecord {
   createdAt: Timestamp;
 }
 
-export interface BookmarkRecord {
-  id: string;
-  ownerId: string;
-  circularId: string;
-  title: string;
-  organization: string;
-  createdAt: Timestamp;
-}
-
-export interface JobCircularRecord {
-  id: string;
-  title: string;
-  organization: string;
-  category: string;
-  jobType: JobType;
-  location?: string;
-  summary?: string;
-  sourceName: string;
-  sourceUrl: string;
-  dedupeHash?: string;
-  status: CircularStatus;
-  publishedAt?: Timestamp | null;
-  deadlineAt: Timestamp;
-  collectedAt: Timestamp;
-  lastCheckedAt: Timestamp;
-  createdAt: Timestamp;
-  updatedAt: Timestamp;
-}
-
 export interface TaskInput {
   title: string;
   description: string;
@@ -203,19 +173,6 @@ export interface EventInput {
   allDay: boolean;
   googleCalendarEventId?: string | null;
   googleCalendarSyncEnabled?: boolean;
-}
-
-export interface JobCircularInput {
-  title: string;
-  organization: string;
-  category: string;
-  jobType: JobType;
-  location: string;
-  summary: string;
-  sourceName: string;
-  sourceUrl: string;
-  status: CircularStatus;
-  deadlineAt: Date;
 }
 
 export type DocumentCategory =

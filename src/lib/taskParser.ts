@@ -157,6 +157,18 @@ export function isDeadlineCheckQuery(rawQuery: string): boolean {
   );
 }
 
+/** Detects "what is my schedule" questions (Bangla / Banglish / English). */
+export function isScheduleQuery(rawQuery: string): boolean {
+  const lower = toAsciiDigits(rawQuery).toLowerCase();
+  return (
+    /(আমার\s*(সূচি|শিডিউল|রুটিন)|শিডিউল\s*কী|সূচি\s*কী|আজ\s*কী\s*কী\s*আছে|কী\s*কী\s*কাজ\s*আছে)/.test(lower) ||
+    /\b(amr|amar|my)\s+(schedule|routine|plan)\b/.test(lower) ||
+    /\b(schedule|routine)\s+(ki\s*ki|ki|ase|ache|what)\b/.test(lower) ||
+    /\bwhat('s| is) (on )?my (schedule|routine|plan)\b/.test(lower) ||
+    /\b(ki\s*ki\s*(kaj|ase|ache)|kaj\s*ki\s*ki)\b/.test(lower)
+  );
+}
+
 /**
  * Deterministic natural-language task parser for Bangla script, Banglish, and English.
  * Never guesses missing title/date/time — asks for clarification when ambiguous.
@@ -175,6 +187,7 @@ export function parseNaturalTaskPhrase(rawQuery: string, now = new Date()): Task
   if (
     isTodayPlanQuery(original) ||
     isDeadlineCheckQuery(original) ||
+    isScheduleQuery(original) ||
     lower.includes('?') ||
     /\b(kivhabe|kibhabe|keno|ki niye|ki ki|how to|what is|explain|feature|free|circular|job link|google drive|install|password|offline|dark mode|light mode|theme|language|bhasha|notice photo|notice chhobi)\b/.test(
       lower,

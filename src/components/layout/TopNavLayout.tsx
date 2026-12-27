@@ -23,10 +23,10 @@ import {
 } from 'lucide-react';
 import { useAuth, usePreferences, useToast } from '../../app/providers';
 import { auth } from '../../lib/firebase';
-import { listApprovedCirculars, listEvents, listTasks } from '../../lib/firestoreApi';
+import { listEvents, listTasks } from '../../lib/firestoreApi';
 import { readLocalMedia, subscribeLocalMediaChanges } from '../../lib/localMedia';
 import { getPrivatePhotoUrl } from '../../lib/photoUpload';
-import type { CalendarEventRecord, JobCircularRecord, TaskRecord } from '../../types/models';
+import type { CalendarEventRecord, TaskRecord } from '../../types/models';
 import { BrandMark, Button, Input, Modal } from '../ui/Primitives';
 import { BackButton } from '../ui/BackButton';
 import { DesktopWaveNav, MobileWaveNav, type WaveNavItem } from './WaveNav';
@@ -117,9 +117,6 @@ export function SiteFooter() {
           <Link to="/sources" className="hover:text-[#102A43] dark:hover:text-[#FFFFFF]">
             {language === 'bn' ? 'চাকরির উৎস' : 'Job sources'}
           </Link>
-          <Link to="/circulars" className="hover:text-[#102A43] dark:hover:text-[#FFFFFF]">
-            {t.nav.circulars}
-          </Link>
           <button
             type="button"
             onClick={toggleLanguage}
@@ -164,8 +161,7 @@ export function DashboardShell() {
   const [searchResults, setSearchResults] = useState<{
     tasks: TaskRecord[];
     events: CalendarEventRecord[];
-    circulars: JobCircularRecord[];
-  }>({ tasks: [], events: [], circulars: [] });
+  }>({ tasks: [], events: [] });
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -184,16 +180,14 @@ export function DashboardShell() {
     const run = async () => {
       setSearchLoading(true);
       try {
-        const [taskPage, eventList, circularList] = await Promise.all([
+        const [taskPage, eventList] = await Promise.all([
           listTasks({ includeDeleted: false, pageSize: 50 }),
           listEvents(false),
-          listApprovedCirculars({ max: 30 }),
         ]);
         if (!active) return;
         setSearchResults({
           tasks: taskPage.items,
           events: eventList,
-          circulars: circularList,
         });
       } catch {
         // Silently degrade inside modal
@@ -274,7 +268,6 @@ export function DashboardShell() {
   const moreItems = [
     { to: '/app/expenses', label: language === 'bn' ? 'খরচ' : 'Expenses', icon: Wallet },
     { to: '/app/alarms', label: language === 'bn' ? 'অ্যালার্ম' : 'Alarms', icon: AlarmClock },
-    { to: '/app/circulars', label: t.nav.circulars, icon: FileText },
     { to: '/app/documents', label: t.nav.documents, icon: FolderOpen },
     { to: '/app/notifications', label: t.nav.notifications, icon: Bell },
     { to: '/app/settings', label: t.nav.settings, icon: Settings },
@@ -296,12 +289,6 @@ export function DashboardShell() {
           item.title.toLowerCase().includes(q) || item.location.toLowerCase().includes(q),
       )
     : searchResults.events.slice(0, 3);
-  const matchedCirculars = q
-    ? searchResults.circulars.filter(
-        (item) =>
-          item.title.toLowerCase().includes(q) || item.organization.toLowerCase().includes(q),
-      )
-    : searchResults.circulars.slice(0, 3);
 
   const initials = (account?.displayName || user?.displayName || user?.email || 'S')
     .slice(0, 1)
@@ -538,8 +525,8 @@ export function DashboardShell() {
         title={t.nav.search}
         description={
           language === 'bn'
-            ? 'আপনার টাস্ক, ইভেন্ট এবং অনুমোদিত পাবলিক সার্কুলার খুঁজুন।'
-            : 'Search your private tasks, events, and approved public job circulars.'
+            ? 'আপনার টাস্ক ও ইভেন্ট খুঁজুন।'
+            : 'Search your private tasks and events.'
         }
       >
         <Input
@@ -615,37 +602,6 @@ export function DashboardShell() {
                 )}
               </div>
 
-              <div>
-                <p className="mb-2 flex items-center gap-2 text-[13px] font-semibold text-[#5B7186] dark:text-[#9FB3C8]">
-                  <Briefcase className="h-4 w-4" aria-hidden="true" />
-                  {t.nav.circulars}
-                </p>
-                {matchedCirculars.length === 0 ? (
-                  <p className="text-[13px] text-[#5B7186] dark:text-[#9FB3C8]">
-                    {t.circulars.emptyTitle}
-                  </p>
-                ) : (
-                  <ul className="space-y-2">
-                    {matchedCirculars.map((c) => (
-                      <li key={c.id}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSearchOpen(false);
-                            navigate('/app/circulars');
-                          }}
-                          className="flex w-full items-center justify-between rounded-full px-4 py-2 text-left text-[16px] hover:bg-[#1E88E5]/6 dark:hover:bg-white/10"
-                        >
-                          <span className="truncate font-semibold">{c.title}</span>
-                          <span className="ml-4 shrink-0 text-[13px] text-[#5B7186] dark:text-[#9FB3C8]">
-                            {c.organization}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
             </>
           )}
         </div>

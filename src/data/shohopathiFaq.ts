@@ -130,8 +130,8 @@ export const SHOHOPATHI_FAQ_ENTRIES: ShohopathiFaqEntry[] = [
     replies: {
       bn: 'সময়মতো-তে "চাকরি" বা "সার্কুলার" পেজ থেকে পছন্দের পদের অফিশিয়াল লিংকে ক্লিক করুন। লিংকটি সরাসরি সংশ্লিষ্ট সরকারি বা ব্যাংকের মূল ওয়েবসাইটে খুলবে — আবেদন সেখানেই নিরাপদে সম্পন্ন করবেন। পাশাপাশি সময়মতো-তে ডেডলাইন রিমাইন্ডার সেট করে রাখতে পারবেন।',
       banglish:
-        'সময়মতো-er "Jobs / Circulars" page theke official link-e tap korun. Oita shorashori ashol govt ba bank website-e khulbe — apply shekhanei korben. Chaile ekhane shesh tarikh-er reminder set kore rakhte parben.',
-      en: 'Open any listing in Jobs or Circulars and tap the official portal link. It takes you directly to the verified government or bank website where you submit your application safely, while letting you save the deadline reminder here.',
+        'সময়মতো-er "Jobs" page-e verified official site-er link paben. Link-e tap kore ashol govt ba bank website-e giye nije circular khuje apply korben. Chaile ekhane shesh tarikh-er reminder set kore rakhte parben.',
+      en: 'Open Jobs and tap a verified official site link. It takes you directly to the government or bank website where you search for circulars and submit your application safely, while letting you save the deadline reminder here.',
     },
   },
   {

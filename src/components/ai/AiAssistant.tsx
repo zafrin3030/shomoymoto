@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import {
   AlarmClock,
+  ArrowUp,
   CalendarPlus,
   Camera,
   Check,
@@ -22,6 +23,7 @@ import { resolveShohopathiReply } from '../../data/shohopathiFaq';
 import { auth } from '../../lib/firebase';
 import {
   isDeadlineCheckQuery,
+  isScheduleQuery,
   isTodayPlanQuery,
   parseNaturalTaskPhrase,
   type ParsedTaskDraft,
@@ -29,6 +31,7 @@ import {
 import {
   askShohopathiServer,
   fetchRealDeadlinesReply,
+  fetchRealScheduleReply,
   fetchRealTodayPlanReply,
   saveTaskDraftToFirestore,
 } from '../../lib/shohopathiData';
@@ -227,7 +230,7 @@ export interface AiChatMessage {
 }
 
 function nowTimeLabel(): string {
-  return new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+  return new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Dhaka' });
 }
 
 /**
@@ -270,7 +273,7 @@ export function AiAssistantPanelContent({
     currentMode === 'public'
       ? bn
         ? 'আসসালামু আলাইকুম! আমি সহপাঠী। সময়মতো ব্যবহার, ফিচার, ফ্রি সুবিধা, চাকরির সার্কুলার বা খরচ লেখা নিয়ে যেকোনো প্রশ্ন বাংলায় করতে পারেন।'
-        : 'Hi! I am Shohopathi. Ask me anything about সময়মতো — features, free access, official job circulars, expenses, or Drive documents.'
+        : 'Hi! I am Shohopathi. Ask me anything about সময়মতো — features, free access, verified official job sites, expenses, or Drive documents.'
       : bn
         ? 'আসসালামু আলাইকুম! আমি সহপাঠী। নোটিশের ছবি দিলে পরীক্ষার তারিখ ক্যালেন্ডারে সাজিয়ে দেব, অথবা আজকের পরিকল্পনা ও ডেডলাইন দেখে নেব।'
         : 'Hi! I am Shohopathi. Send a notice photo to organize exam dates into your calendar, plan today, or check deadlines.';
@@ -340,6 +343,17 @@ export function AiAssistantPanelContent({
     };
     setInputText('');
 
+    // 0. Schedule question -> real tasks/exams/alarms, never feature list
+    if (mode === 'workspace' && isScheduleQuery(clean)) {
+      setMessages((prev) => [...prev, userMsg]);
+      setIsSendingAi(true);
+      try {
+        const res = await fetchRealScheduleReply(isBn);
+        setMessages((prev) => [...prev, { id: `a-${Date.now()}`, role: 'assistant', text: res.text, timestamp: nowTimeLabel() }]);
+      } finally { setIsSendingAi(false); }
+      return;
+    }
+
     // 1. Today's plan (real Firestore tasks + exams in Asia/Dhaka)
     if (isTodayPlanQuery(clean)) {
       setMessages((prev) => [...prev, userMsg]);
@@ -382,8 +396,27 @@ export function AiAssistantPanelContent({
       return;
     }
 
+    // 2b. Date correction for the last unconfirmed alarm draft ("27 tarik hbe")
+    const correction = clean.match(/^(\d{1,2})\s*(tarik|tarikh|tarike|date)?\s*(hbe|hobe|koren|koro)?$/i);
+    const lastAlarmMsg = [...messages].reverse().find((m) => m.alarmDraft && !m.alarmConfirmed);
+    if (correction && lastAlarmMsg?.alarmDraft) {
+      const day = Number(correction[1]);
+      if (day >= 1 && day <= 31) {
+        const base = new Date(`${lastAlarmMsg.alarmDraft.date}T${lastAlarmMsg.alarmDraft.time}:00`);
+        base.setDate(day);
+        if (base.getTime() <= Date.now()) base.setMonth(base.getMonth() + 1);
+        const ymd = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}-${String(base.getDate()).padStart(2, '0')}`;
+        setMessages((prev) => [
+          ...prev.map((m) => m.id === lastAlarmMsg.id && m.alarmDraft ? { ...m, alarmDraft: { ...m.alarmDraft, date: ymd } } : m),
+          userMsg,
+          { id: `a-${timeId + 1}`, role: 'assistant', text: isBn ? `ঠিক আছে, অ্যালার্মের তারিখ ${ymd} করে দিয়েছি। উপরের কার্ডে যাচাই করে নিশ্চিত করুন।` : `Done — alarm date changed to ${ymd}. Review the card above and confirm.`, timestamp: nowTimeLabel() },
+        ]);
+        return;
+      }
+    }
+
     // 3. Natural wake-up alarm phrase
-    const parsedAlarm = parseWakeAlarmPhrase(clean, new Date(), isBn);
+    const parsedAlarm = parseWakeAlarmPhrase(clean, new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Dhaka' })), isBn);
     if (parsedAlarm) {
       primeAudio();
       setMessages((prev) => [
@@ -602,7 +635,7 @@ export function AiAssistantPanelContent({
       );
     } catch (err) {
       const errMsg =
-        err instanceof Error
+        err instanceof Error && !err.message.trim().startsWith('{')
           ? err.message
           : isBn
             ? 'কাজ সংরক্ষণ করা যায়নি।'
@@ -788,19 +821,13 @@ export function AiAssistantPanelContent({
         'What is সময়মতো about?',
         'What features are included?',
         'Is it free to use?',
-        'How do I find job circulars?',
+        'How do I find official job sites?',
         'How do I log expenses?',
         'Set an alarm for 9 AM tomorrow',
       ];
 
   const workspaceActions = isBn
     ? [
-        {
-          id: 'notice',
-          label: 'নোটিশের ছবি দিন',
-          icon: Camera,
-          onClick: () => fileInputRef.current?.click(),
-        },
         {
           id: 'alarm',
           label: 'কাল সকাল ৯টায় অ্যালার্ম',
@@ -821,12 +848,6 @@ export function AiAssistantPanelContent({
         },
       ]
     : [
-        {
-          id: 'notice',
-          label: 'Upload notice photo',
-          icon: Camera,
-          onClick: () => fileInputRef.current?.click(),
-        },
         {
           id: 'alarm',
           label: '9 AM alarm tomorrow',
@@ -897,14 +918,6 @@ export function AiAssistantPanelContent({
                 </button>
               );
             })}
-            <button
-              type="button"
-              onClick={() => sendMessage(isBn ? 'নোটিশের ছবি দিন' : 'Upload notice photo')}
-              className="sm-nav-item inline-flex max-w-full items-center gap-1.5 rounded-full border border-dashed border-[#DCE6EF] px-3 py-1.5 text-left text-[12px] font-semibold text-[#5B7186] hover:border-[#1E88E5]/40 hover:text-[#102A43] dark:border-[#1B3350] dark:text-[#9FB3C8] dark:hover:border-[#29B6F6]/40 dark:hover:text-[#FFFFFF]"
-            >
-              <Upload className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{isBn ? 'পরীক্ষার সূচি যোগ' : 'Add exam routine'}</span>
-            </button>
           </>
         )}
       </div>
@@ -1384,6 +1397,14 @@ export function AiAssistantPanelContent({
           aria-label={isBn ? 'সহপাঠীকে লিখুন' : 'Message Shohopathi'}
           className="min-w-0 flex-1"
         />
+        {mode === 'workspace' && (
+          <button type="button" onClick={() => fileInputRef.current?.click()}
+            aria-label={isBn ? 'নোটিশ বা পরীক্ষার ছবি আপলোড' : 'Upload notice or exam photo'}
+            title={isBn ? 'নোটিশ বা পরীক্ষার ছবি আপলোড' : 'Upload notice or exam photo'}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#DCE6EF] bg-[#FFFFFF] text-[#1E88E5] transition-colors hover:bg-[#1E88E5]/8 dark:border-[#1B3350] dark:bg-[#0C1B2E] dark:text-[#29B6F6]">
+            <ArrowUp className="h-5 w-5" aria-hidden="true" />
+          </button>
+        )}
         <Button type="submit" variant="lime" size="md" disabled={isSendingAi} aria-label={isBn ? 'পাঠান' : 'Send'}>
           <Send className="h-4 w-4" aria-hidden="true" />
           <span className="hidden sm:inline">{isBn ? 'পাঠান' : 'Send'}</span>
@@ -1396,7 +1417,7 @@ export function AiAssistantPanelContent({
 const SHOHOPATHI_BTN_SIZE = 58;
 const SHOHOPATHI_BOUND_W = 72;
 const SHOHOPATHI_BOUND_H = 86;
-const SHOHOPATHI_POS_KEY = 'shomoymoto_shohopathi_pos_v2';
+const SHOHOPATHI_POS_KEY = 'shomoymoto_shohopathi_pos_v3';
 
 interface FloatingPos {
   x: number;
@@ -1428,6 +1449,8 @@ function loadSavedFloatingPos(vw: number, vh: number): FloatingPos {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<FloatingPos>;
       if (typeof parsed.x === 'number' && typeof parsed.y === 'number') {
+        // Reset stale/invalid top-left desktop positions (orb stuck under header)
+        if (vw >= 768 && parsed.x < 80 && parsed.y < 80) return getDefaultFloatingPos(vw, vh);
         return clampFloatingPos(parsed.x, parsed.y, vw, vh);
       }
     }
@@ -1525,11 +1548,15 @@ export function FloatingAiButton({
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  // Escape exits fullscreen first, then closes popover + lock body scroll
+  // Escape exits fullscreen first, then closes popover.
+  // Body scroll is locked only in expanded/fullscreen mode; with the small
+  // panel open the background page must remain scrollable.
   useEffect(() => {
     if (!isOpen) return;
     const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    if (isExpanded) {
+      document.body.style.overflow = 'hidden';
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (isExpanded) {
@@ -1546,64 +1573,75 @@ export function FloatingAiButton({
     };
   }, [isOpen, isExpanded]);
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (e.button !== 0 && e.pointerType === 'mouse') return;
+  const startDrag = (clientX: number, clientY: number, pointerId: number | null) => {
+    if (dragRef.current.pointerId !== null) return;
     suppressClickRef.current = false;
-    dragRef.current = {
-      pointerId: e.pointerId,
-      startX: e.clientX,
-      startY: e.clientY,
-      origX: pos.x,
-      origY: pos.y,
+    const state = {
+      pointerId: pointerId ?? -1,
+      startX: clientX,
+      startY: clientY,
+      origX: latestPosRef.current.x,
+      origY: latestPosRef.current.y,
       moved: false,
     };
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // ignore if capture unavailable
-    }
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
-    const state = dragRef.current;
-    if (state.pointerId !== e.pointerId) return;
-    const dx = e.clientX - state.startX;
-    const dy = e.clientY - state.startY;
-    if (!state.moved && Math.hypot(dx, dy) > 6) {
-      state.moved = true;
-      setIsDragging(true);
-    }
-    if (state.moved) {
-      const next = clampFloatingPos(
-        state.origX + dx,
-        state.origY + dy,
-        window.innerWidth,
-        window.innerHeight,
-      );
-      latestPosRef.current = next;
-      setPos(next);
-    }
-  };
-
-  const finishDrag = (e: React.PointerEvent<HTMLButtonElement>) => {
-    const state = dragRef.current;
-    if (state.pointerId !== e.pointerId) return;
-    try {
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-        e.currentTarget.releasePointerCapture(e.pointerId);
+    dragRef.current = state;
+    const applyMove = (cx: number, cy: number) => {
+      const dx = cx - state.startX;
+      const dy = cy - state.startY;
+      if (!state.moved && Math.hypot(dx, dy) > 4) {
+        state.moved = true;
+        setIsDragging(true);
       }
-    } catch {
-      // ignore
-    }
-    if (state.moved) {
-      suppressClickRef.current = true;
-      persistFloatingPos(latestPosRef.current);
-      window.setTimeout(() => {
-        suppressClickRef.current = false;
-      }, 60);
-    }
-    dragRef.current.pointerId = null;
-    setIsDragging(false);
+      if (state.moved) {
+        const next = clampFloatingPos(state.origX + dx, state.origY + dy, window.innerWidth, window.innerHeight);
+        latestPosRef.current = next;
+        setPos(next);
+      }
+    };
+    const cleanup = () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
+    const finish = () => {
+      cleanup();
+      if (state.moved) {
+        suppressClickRef.current = true;
+        persistFloatingPos(latestPosRef.current);
+        window.setTimeout(() => { suppressClickRef.current = false; }, 200);
+      }
+      dragRef.current.pointerId = null;
+      setIsDragging(false);
+    };
+    const onPointerMove = (ev: PointerEvent) => {
+      if (state.pointerId !== -1 && ev.pointerId !== state.pointerId) return;
+      ev.preventDefault();
+      applyMove(ev.clientX, ev.clientY);
+    };
+    const onPointerUp = (ev: PointerEvent) => {
+      if (state.pointerId !== -1 && ev.pointerId !== state.pointerId) return;
+      finish();
+    };
+    const onMouseMove = (ev: MouseEvent) => { ev.preventDefault(); applyMove(ev.clientX, ev.clientY); };
+    const onMouseUp = () => finish();
+    window.addEventListener('pointermove', onPointerMove, { passive: false });
+    window.addEventListener('pointerup', onPointerUp, { passive: false });
+    window.addEventListener('pointercancel', onPointerUp, { passive: false });
+    window.addEventListener('mousemove', onMouseMove, { passive: false });
+    window.addEventListener('mouseup', onMouseUp, { passive: false });
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    startDrag(e.clientX, e.clientY, e.pointerId);
+  };
+
+  const handleMouseDown = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return;
+    // Fallback only if pointerdown did not already start a drag
+    if (dragRef.current.pointerId === null) startDrag(e.clientX, e.clientY, null);
   };
 
   const handleClick = () => {
@@ -1682,18 +1720,17 @@ export function FloatingAiButton({
       <div
         style={{
           width: `${SHOHOPATHI_BOUND_W}px`,
-          transform: `translate3d(${pos.x}px, ${pos.y}px, 0)`,
-          transition: isDragging ? 'none' : 'transform 160ms cubic-bezier(0.22,1,0.36,1)',
+          left: `${pos.x}px`,
+          top: `${pos.y}px`,
         }}
-        className="fixed left-0 top-0 z-40 select-none"
+        className="fixed z-[60] touch-none select-none"
       >
         <div className={`group relative flex flex-col items-center ${!isDragging && !isOpen ? 'sm-float-idle' : ''}`}>
           <button
             type="button"
             onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={finishDrag}
-            onPointerCancel={finishDrag}
+            onMouseDown={handleMouseDown}
+            onDragStart={(e) => e.preventDefault()}
             onClick={handleClick}
             title={buttonTitle}
             aria-label={buttonTitle}
@@ -1716,7 +1753,7 @@ export function FloatingAiButton({
           {/* Compact nearby label pill ("সহপাঠী") — subtle at rest & emphasized on hover/focus */}
           <span
             aria-hidden="true"
-            className="pointer-events-none mt-1.5 rounded-full border border-[#DCE6EF] bg-[#FFFFFF]/95 px-2.5 py-0.5 text-[11px] leading-[14px] font-extrabold text-[#102A43] shadow-[0_4px_12px_rgba(30,136,229,0.18)] backdrop-blur-sm transition-all duration-150 group-hover:scale-105 group-hover:border-[#1E88E5]/55 dark:border-[#1B3350] dark:bg-[#0C1B2E]/95 dark:text-[#FFFFFF] dark:group-hover:border-[#29B6F6]/60"
+            className="pointer-events-none mt-1.5 rounded-full border border-[#DCE6EF] bg-[#FFFFFF]/95 px-2.5 py-0.5 text-[11px] leading-[14px] font-extrabold text-[#102A43] shadow-[0_4px_12px_rgba(30,136,229,0.18)] transition-all duration-150 group-hover:scale-105 group-hover:border-[#1E88E5]/55 dark:border-[#1B3350] dark:bg-[#0C1B2E]/95 dark:text-[#FFFFFF] dark:group-hover:border-[#29B6F6]/60"
           >
             সহপাঠী
           </span>
@@ -1728,12 +1765,14 @@ export function FloatingAiButton({
         (() => {
           const dialogNode = (
             <div
-              className="sm-backdrop-fade fixed inset-0 z-50 bg-[#050D1A]/35 backdrop-blur-[2px]"
+              className={`sm-backdrop-fade fixed inset-0 z-50 bg-transparent ${
+                isExpanded ? '' : 'pointer-events-none'
+              }`}
               role="dialog"
-              aria-modal="true"
+              aria-modal={isExpanded}
               aria-label="সহপাঠী"
               onClick={(e) => {
-                if (e.target === e.currentTarget) setOpen(false);
+                if (isExpanded && e.target === e.currentTarget) setOpen(false);
               }}
             >
               <div
@@ -1741,7 +1780,7 @@ export function FloatingAiButton({
                 className={
                   isExpanded
                     ? 'fixed inset-0 flex flex-col overflow-x-hidden bg-[#FFFFFF] text-[#102A43] transition-[inset,border-radius,width,height] duration-200 dark:bg-[#0C1B2E] dark:text-[#FFFFFF]'
-                    : 'sm-modal-spring surface-card wave-modal fixed flex flex-col overflow-x-hidden border border-[#DCE6EF] bg-[#FFFFFF] p-4 text-[#102A43] dark:border-[#1B3350] dark:bg-[#0C1B2E] dark:text-[#FFFFFF] sm:p-5'
+                    : 'sm-modal-spring surface-card wave-modal pointer-events-auto fixed flex flex-col overflow-x-hidden border border-[#DCE6EF] bg-[#FFFFFF] p-4 text-[#102A43] opacity-100 shadow-[0_24px_60px_-12px_rgba(16,42,67,0.35)] dark:border-[#1B3350] dark:bg-[#0C1B2E] dark:text-[#FFFFFF] sm:p-5'
                 }
               >
                 <div

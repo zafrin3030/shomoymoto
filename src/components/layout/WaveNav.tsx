@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { ChevronDown, MoreHorizontal } from 'lucide-react';
 
@@ -28,43 +28,9 @@ export function DesktopWaveNav({
   onToggleMore: () => void;
   moreContent?: React.ReactNode;
 }) {
-  const location = useLocation();
-  const trackRef = useRef<HTMLDivElement | null>(null);
-  const linkRefs = useRef<(HTMLAnchorElement | null)[]>([]);
-  const [pill, setPill] = useState<{ x: number; w: number; visible: boolean }>({
-    x: 0,
-    w: 0,
-    visible: false,
-  });
-
-  const activeIdx = items.findIndex((item) =>
-    item.end ? location.pathname === item.to : location.pathname.startsWith(item.to),
-  );
-
-  useEffect(() => {
-    const update = () => {
-      if (activeIdx < 0) {
-        setPill((p) => ({ ...p, visible: false }));
-        return;
-      }
-      const el = linkRefs.current[activeIdx];
-      const track = trackRef.current;
-      if (!el || !track) return;
-      const tr = track.getBoundingClientRect();
-      const er = el.getBoundingClientRect();
-      setPill({ x: er.left - tr.left, w: er.width, visible: true });
-    };
-    const raf = requestAnimationFrame(update);
-    window.addEventListener('resize', update);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener('resize', update);
-    };
-  }, [activeIdx, items]);
 
   return (
     <nav
-      ref={trackRef}
       aria-label="Workspace navigation"
       className="wave-nav-pill relative hidden items-center gap-1 px-2 py-1.5 md:flex"
     >
@@ -78,34 +44,18 @@ export function DesktopWaveNav({
         <path d="M0,10 C80,0 160,12 240,2 C280,-1 300,6 320,8 L320,0 L0,0 Z" fill="currentColor" />
       </svg>
 
-      {/* Sliding raised blue-cyan gradient active pill */}
-      {pill.visible && (
-        <span
-          aria-hidden="true"
-          className="bg-brand-gradient pointer-events-none absolute left-0 -top-0.5 bottom-2 z-0 rounded-[24px_14px_24px_14px] shadow-[0_8px_20px_-6px_rgba(30,136,229,0.52)]"
-          style={{
-            width: `${pill.w}px`,
-            transform: `translate3d(${pill.x}px, 0, 0)`,
-            transition:
-              'transform 340ms cubic-bezier(0.34, 1.56, 0.64, 1), width 300ms cubic-bezier(0.22, 1, 0.36, 1)',
-          }}
-        />
-      )}
 
-      {items.map((item, idx) => {
+      {items.map((item) => {
         const Icon = item.icon;
         return (
           <NavLink
             key={item.to}
-            ref={(el) => {
-              linkRefs.current[idx] = el;
-            }}
             to={item.to}
             end={item.end}
             className={({ isActive }) =>
               `sm-nav-item relative z-10 inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-semibold transition-transform ${
                 isActive
-                  ? '-translate-y-0.5 font-extrabold text-[#FFFFFF]'
+                  ? 'bg-brand-gradient -translate-y-0.5 font-extrabold text-[#FFFFFF] shadow-[0_8px_20px_-6px_rgba(30,136,229,0.52)]'
                   : 'text-[#5B7186] hover:text-[#102A43] dark:text-[#9FB3C8] dark:hover:text-[#FFFFFF]'
               }`
             }
