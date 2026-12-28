@@ -13,10 +13,18 @@ import {
   Trash2,
   Volume2,
 } from 'lucide-react';
+import { onAuthStateChanged } from 'firebase/auth';
 import { usePreferences, useToast } from '../app/providers';
+import { auth } from './firebase';
+import { deleteAlarmRecord, listAlarms, upsertAlarmRecord } from './firestoreApi';
+import type { AlarmInput } from '../types/models';
 import { Button } from '../components/ui/Primitives';
 
 export type AlarmSourceType = 'task' | 'exam' | 'event' | 'wake';
+
+// Wake-up alarm is currently unavailable (owner decision): creation is
+// hidden/blocked and existing wake alarms never ring or push.
+export const WAKE_ALARM_AVAILABLE = false;
 export type AlarmLeadMinutes = number;
 export type AlarmRepeat = 'once' | 'daily' | 'weekdays';
 
@@ -37,6 +45,24 @@ export interface AlarmRecord {
 }
 
 const ALARM_STORAGE_KEY = 'shomoymoto_alarms_v1';
+// --- Firestore sync (so server push reminders can see alarms) -------------
+function toAlarmInput(alarm: AlarmRecord): AlarmInput {
+  const d = new Date(alarm.targetAtMs);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const repeat = alarm.repeat ?? 'once';
+  return {
+    title: alarm.title,
+    timeHHMM: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+    ...(repeat === 'once'
+      ? { dateYmd: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
+      : {}),
+    repeat,
+    enabled: alarm.enabled && (WAKE_ALARM_AVAILABLE || alarm.sourceType !== 'wake' || !!alarm.isTest),
+    kind: alarm.sourceType === 'exam' ? 'exam' : alarm.sourceType === 'task' ? 'task' : 'wake',
+    leadMinutes: alarm.leadMinutes ?? 0,
+  };
+}
+
 
 export const REMINDER_OPTIONS: { value: number; labelEn: string; labelBn: string }[] = [
   { value: 10080, labelEn: '1 week before', labelBn: '১ সপ্তাহ আগে' },
@@ -318,6 +344,7 @@ export function getNextDueAlarm(alarms: AlarmRecord[], nowMs: number): AlarmReco
     .filter(
       (a) =>
         a.enabled &&
+        (WAKE_ALARM_AVAILABLE || a.sourceType !== 'wake' || !!a.isTest) &&
         !a.dismissedAtMs &&
         !isExamAlarmAtOrPastStart(a, nowMs) &&
         getEffectiveAlarmTriggerMs(a) <= nowMs,
@@ -554,6 +581,60 @@ export function AlarmProvider({ children }: { children: React.ReactNode }) {
     writeStoredAlarms(alarms);
   }, [alarms]);
 
+  // Sync alarms to Firestore (diff-based, fire-and-forget) so the server
+  // push-cron can send reminders when the app is closed. Local behaviour
+  // is unchanged; sync never writes back into local state.
+  const [authUid, setAuthUid] = useState<string | null>(null);
+  const syncedRef = useRef<{ uid: string | null; snapshot: Map<string, string>; reconciled: boolean }>({
+    uid: null,
+    snapshot: new Map(),
+    reconciled: false,
+  });
+
+  useEffect(() => onAuthStateChanged(auth, (user) => setAuthUid(user?.uid ?? null)), []);
+
+  useEffect(() => {
+    if (!authUid) return;
+    const state = syncedRef.current;
+    if (state.uid !== authUid) {
+      state.uid = authUid;
+      state.snapshot = new Map();
+      state.reconciled = false;
+    }
+    const current = new Map<string, string>();
+    for (const alarm of alarms) {
+      if (alarm.isTest) continue;
+      current.set(alarm.id, JSON.stringify(toAlarmInput(alarm)));
+    }
+    // Upsert new/changed (includes all existing alarms on first sync).
+    for (const [id, json] of current) {
+      if (state.snapshot.get(id) !== json) {
+        state.snapshot.set(id, json);
+        upsertAlarmRecord(id, JSON.parse(json) as AlarmInput).catch(() => undefined);
+      }
+    }
+    // Delete removed.
+    for (const id of Array.from(state.snapshot.keys())) {
+      if (!current.has(id)) {
+        state.snapshot.delete(id);
+        deleteAlarmRecord(id).catch(() => undefined);
+      }
+    }
+    // Once per sign-in: remove stale Firestore alarms no longer present locally.
+    if (!state.reconciled) {
+      state.reconciled = true;
+      const localIds = new Set(current.keys());
+      listAlarms(200)
+        .then((remote) => {
+          for (const doc of remote) {
+            if (!localIds.has(doc.id)) deleteAlarmRecord(doc.id).catch(() => undefined);
+          }
+        })
+        .catch(() => undefined);
+    }
+  }, [alarms, authUid]);
+
+
   useEffect(() => {
     return () => {
       playerRef.current?.stop();
@@ -655,6 +736,7 @@ export function AlarmProvider({ children }: { children: React.ReactNode }) {
 
       const record: AlarmRecord = {
         ...input,
+        enabled: input.enabled && (WAKE_ALARM_AVAILABLE || input.sourceType !== 'wake' || !!input.isTest),
         room,
         repeat,
         leadMinutes: effectiveLead,
@@ -686,6 +768,7 @@ export function AlarmProvider({ children }: { children: React.ReactNode }) {
         const triggerAtMs = computeAlarmTriggerMs(item.targetAtMs, lead, item.sourceType);
         map.set(item.id, {
           ...item,
+          enabled: item.enabled && (WAKE_ALARM_AVAILABLE || item.sourceType !== 'wake' || !!item.isTest),
           room,
           leadMinutes: lead,
           triggerAtMs,
@@ -1102,7 +1185,7 @@ export function AlarmSettingsCard() {
   } = useAlarms();
 
   const alarmsPagePath = '/app/alarms';
-  const visibleAlarms = alarms.filter((a) => !a.isTest);
+  const visibleAlarms = alarms.filter((a) => !a.isTest && (WAKE_ALARM_AVAILABLE || a.sourceType !== 'wake'));
 
   return (
     <div className="surface-card wave-card-alt border border-[#DCE6EF] bg-[#FFFFFF] p-6 dark:border-[#1B3350] dark:bg-[#0C1B2E]">
@@ -1113,12 +1196,12 @@ export function AlarmSettingsCard() {
           </span>
           <div>
             <h2 className="text-[18px] leading-[24px] font-semibold text-[#102A43] dark:text-[#FFFFFF]">
-              {isBn ? 'ওয়েক-আপ, পরীক্ষা ও টাস্ক অ্যালার্ম' : 'Wake-Up, Exam & Task Alarms'}
+              {isBn ? 'পরীক্ষা ও টাস্ক অ্যালার্ম' : 'Exam & Task Alarms'}
             </h2>
             <p className="mt-1 text-[13px] text-[#5B7186] dark:text-[#9FB3C8]">
               {isBn
-                ? 'যেকোনো তারিখ ও সময়ের ওয়েক-আপ অ্যালার্ম দিন, আর পরীক্ষা/টাস্ক অ্যালার্ম শুধু পরীক্ষার আগেই বাজবে।'
-                : 'Set wake-up alarms for any future date & time, plus exam alarms that ring before your exam and stay silent when it starts.'}
+                ? 'ওয়েক-আপ অ্যালার্ম এখন unavailable। পরীক্ষা/টাস্ক অ্যালার্ম শুধু পরীক্ষার আগেই বাজবে।'
+                : 'Wake-up alarm is currently unavailable. Exam alarms ring before your exam and stay silent when it starts.'}
             </p>
           </div>
         </div>

@@ -970,6 +970,41 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if isValidId(userId) && isValidId(savedJobId) && isOwner(userId);
       }
+
+      // FCM Web Push Tokens (Owner Only — one doc per browser/device,
+      // doc id is the SHA-256 hash of the token)
+      match /pushTokens/{tokenId} {
+        allow get: if isValidId(userId) && isValidId(tokenId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(userId)
+          && isValidId(tokenId)
+          && isOwner(userId)
+          && incoming().keys().hasAll(['token', 'updatedAt'])
+          && incoming().keys().hasOnly(['token', 'updatedAt', 'userAgent'])
+          && incoming().token is string
+          && incoming().token.size() >= 1
+          && incoming().token.size() <= 4096
+          && isOptString(incoming(), 'userAgent', 512)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(tokenId)
+          && isOwner(userId)
+          && incoming().keys().hasAll(['token', 'updatedAt'])
+          && incoming().keys().hasOnly(['token', 'updatedAt', 'userAgent'])
+          && incoming().token is string
+          && incoming().token.size() >= 1
+          && incoming().token.size() <= 4096
+          && isOptString(incoming(), 'userAgent', 512)
+          && incoming().updatedAt == request.time;
+        allow delete: if isValidId(userId) && isValidId(tokenId) && isOwner(userId);
+      }
+
+      // Push Dedupe Records (Server Only — written by api/push-cron.ts
+      // with the service account, which bypasses these rules; no client
+      // may read or write them)
+      match /pushSent/{sentId} {
+        allow read, write: if false;
+      }
     }
 
     // ------------------------------------------------------------------

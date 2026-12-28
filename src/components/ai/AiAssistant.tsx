@@ -418,7 +418,7 @@ export function AiAssistantPanelContent({
     // 3. Natural wake-up alarm phrase
     const parsedAlarm = parseWakeAlarmPhrase(clean, new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Dhaka' })), isBn);
     if (parsedAlarm) {
-      primeAudio();
+      // Wake-up alarm is currently unavailable — do not create a draft.
       setMessages((prev) => [
         ...prev,
         userMsg,
@@ -426,10 +426,8 @@ export function AiAssistantPanelContent({
           id: `a-${timeId + 1}`,
           role: 'assistant',
           text: isBn
-            ? 'অ্যালার্মের তারিখ ও সময় বুঝে নিয়েছি। নিচে যাচাই করে "অ্যালার্ম সেট করুন" চাপুন:'
-            : 'Got it! Review the wake-up alarm details below and tap confirm to set it:',
-          alarmDraft: parsedAlarm,
-          alarmConfirmed: false,
+            ? 'ওয়েক-আপ অ্যালার্ম এখন unavailable। তবে টাস্ক বা পরীক্ষার রিমাইন্ডার সেট করতে পারি — বললেই করে দিচ্ছি।'
+            : 'Wake-up alarm is currently unavailable. I can still set task or exam reminders for you.',
           timestamp: nowTimeLabel(),
         },
       ]);

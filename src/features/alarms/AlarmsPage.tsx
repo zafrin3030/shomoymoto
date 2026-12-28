@@ -1,44 +1,25 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
   AlarmClock,
   BellOff,
   BellRing,
   CalendarClock,
-  Check,
   MapPin,
-  Plus,
   Repeat,
-  Sparkles,
   Trash2,
   Volume2,
 } from 'lucide-react';
 import { usePreferences, useToast } from '../../app/providers';
 import {
-  ALARM_REPEAT_OPTIONS,
   cleanOptionalRoom,
-  computeNextRepeatTargetMs,
   formatAlarmRepeatLabel,
   getEffectiveAlarmTriggerMs,
-  parseLocalDateTimeInput,
   useAlarms,
+  WAKE_ALARM_AVAILABLE,
   type AlarmRecord,
-  type AlarmRepeat,
 } from '../../lib/alarms';
-import { formatLocalYmd } from '../../lib/alarmParser';
-import { Button, Field, Input, Select } from '../../components/ui/Primitives';
+import { Button } from '../../components/ui/Primitives';
 import { PageHeader, StatTile, SurfaceCard } from '../../components/ui/PageSystem';
-
-function getTomorrowYmd(): string {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  return formatLocalYmd(d);
-}
-
-function getOneWeekLaterYmd(): string {
-  const d = new Date();
-  d.setDate(d.getDate() + 7);
-  return formatLocalYmd(d);
-}
 
 function formatAlarmCountdown(triggerAtMs: number, nowMs: number, isBn: boolean): string {
   const diffMs = triggerAtMs - nowMs;
@@ -71,25 +52,12 @@ export function AlarmsPage() {
   const { language } = usePreferences();
   const isBn = language === 'bn';
   const { pushToast } = useToast();
-  const {
-    alarms,
-    upsertAlarm,
-    toggleAlarmEnabled,
-    removeAlarm,
-    triggerTestAlarm,
-    primeAudio,
-  } = useAlarms();
-
-  const [label, setLabel] = useState('');
-  const [date, setDate] = useState(getTomorrowYmd);
-  const [time, setTime] = useState('07:00');
-  const [repeat, setRepeat] = useState<AlarmRepeat>('once');
-  const [justAddedId, setJustAddedId] = useState<string | null>(null);
+  const { alarms, toggleAlarmEnabled, removeAlarm, triggerTestAlarm } = useAlarms();
 
   const visibleAlarms = useMemo(
     () =>
       alarms
-        .filter((a) => !a.isTest)
+        .filter((a) => !a.isTest && (WAKE_ALARM_AVAILABLE || a.sourceType !== 'wake'))
         .slice()
         .sort((a, b) => {
           if (a.enabled !== b.enabled) return a.enabled ? -1 : 1;
@@ -102,70 +70,10 @@ export function AlarmsPage() {
     () => visibleAlarms.filter((a) => a.enabled).length,
     [visibleAlarms],
   );
-  const wakeCount = useMemo(
-    () => visibleAlarms.filter((a) => a.sourceType === 'wake' && a.enabled).length,
-    [visibleAlarms],
-  );
   const repeatingCount = useMemo(
     () => visibleAlarms.filter((a) => a.enabled && (a.repeat === 'daily' || a.repeat === 'weekdays')).length,
     [visibleAlarms],
   );
-
-  const handleCreateWakeAlarm = (e: React.FormEvent) => {
-    e.preventDefault();
-    primeAudio();
-    const nowMs = Date.now();
-    let targetAtMs = parseLocalDateTimeInput(date, time);
-
-    if (repeat !== 'once' && targetAtMs <= nowMs) {
-      targetAtMs = computeNextRepeatTargetMs(targetAtMs, repeat, nowMs);
-    }
-
-    if (repeat === 'once' && targetAtMs <= nowMs) {
-      pushToast(
-        isBn
-          ? 'অনুগ্রহ করে ভবিষ্যতের তারিখ ও সময় বেছে নিন।'
-          : 'Please pick a future date and time.',
-        'info',
-      );
-      return;
-    }
-
-    const cleanLabel =
-      label.normalize('NFC').trim() ||
-      (isBn ? 'ঘুম থেকে ওঠার অ্যালার্ম' : 'Wake-up Alarm');
-
-    const newId = `wake:${Date.now()}`;
-    upsertAlarm({
-      id: newId,
-      sourceType: 'wake',
-      title: cleanLabel,
-      targetAtMs,
-      leadMinutes: 0,
-      repeat,
-      enabled: true,
-    });
-
-    setLabel('');
-    setJustAddedId(newId);
-    window.setTimeout(() => setJustAddedId(null), 2500);
-    pushToast(
-      isBn
-        ? `অ্যালার্ম সেট হয়েছে (${time})।`
-        : `Wake-up alarm set for ${new Date(targetAtMs).toLocaleDateString()} at ${time}.`,
-      'success',
-    );
-  };
-
-  const applyQuickPreset = (daysAhead: number, presetTime: string, presetRepeat: AlarmRepeat, presetLabel: string) => {
-    primeAudio();
-    const d = new Date();
-    d.setDate(d.getDate() + daysAhead);
-    setDate(formatLocalYmd(d));
-    setTime(presetTime);
-    setRepeat(presetRepeat);
-    setLabel(presetLabel);
-  };
 
   const getTypeBadge = (alarm: AlarmRecord) => {
     if (alarm.sourceType === 'wake') return isBn ? 'ওয়েক-আপ' : 'Wake-Up';
@@ -179,10 +87,10 @@ export function AlarmsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={isBn ? 'অ্যালার্ম ও ওয়েক-আপ' : 'Wake-Up & Alarms'}
+        title={isBn ? 'অ্যালার্ম' : 'Alarms'}
         subtitle={
           isBn
-            ? 'যেকোনো দিন বা সময়ের অ্যালার্ম সেট করুন — শব্দ, ভাইব্রেশন ও পুরো স্ক্রিন অ্যালার্টসহ।'
+            ? 'পরীক্ষা ও টাস্কের অ্যালার্ম এখানে দেখুন। ওয়েক-আপ অ্যালার্ম এখন unavailable।'
             : 'Set wake-up alarms for any future date with repeat options, loud sound, vibration, and snooze.'
         }
         action={
@@ -194,16 +102,11 @@ export function AlarmsPage() {
       />
 
       {/* Summary Stats */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <StatTile
           label={isBn ? 'চালু অ্যালার্ম' : 'Active alarms'}
           value={activeCount}
           tone="done"
-        />
-        <StatTile
-          altWave
-          label={isBn ? 'ওয়েক-আপ অ্যালার্ম' : 'Wake-up alarms'}
-          value={wakeCount}
         />
         <StatTile
           label={isBn ? 'রিপিট চালু' : 'Repeating'}
@@ -214,7 +117,7 @@ export function AlarmsPage() {
 
       {/* Main 2-column Desktop / Stacked Mobile Planable Layout */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_1.25fr]">
-        {/* Left: Manual Wake-Up Alarm Builder */}
+        {/* Left: Wake-up alarm currently unavailable */}
         <SurfaceCard padding="p-6" className="space-y-5">
           <div className="flex items-start gap-3">
             <span className="bg-brand-gradient flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white shadow-[0_8px_20px_-6px_rgba(30,136,229,0.5)]">
@@ -222,122 +125,19 @@ export function AlarmsPage() {
             </span>
             <div>
               <h2 className="text-[18px] leading-[24px] font-semibold">
-                {isBn ? 'নতুন ওয়েক-আপ অ্যালার্ম' : 'New Wake-Up Alarm'}
+                {isBn ? 'ওয়েক-আপ অ্যালার্ম' : 'Wake-Up Alarm'}
               </h2>
               <p className="mt-1 text-[13px] text-[#5B7186] dark:text-[#9FB3C8]">
                 {isBn
-                  ? 'আগামীকাল বা ১ সপ্তাহ পর যেকোনো তারিখে সেট করুন।'
-                  : 'Pick any future date (tomorrow, 1 week later, etc.) and repeat rule.'}
+                  ? 'ওয়েক-আপ অ্যালার্ম এখন unavailable।'
+                  : 'Wake-up alarm is currently unavailable.'}
               </p>
             </div>
           </div>
-
-          {/* One-tap future quick fills */}
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() =>
-                applyQuickPreset(1, '07:00', 'once', isBn ? 'সকাল ৭টার অ্যালার্ম' : 'Morning Wake-Up')
-              }
-              className="sm-nav-item rounded-full border border-[#DCE6EF] bg-[#F4F7FA] px-3 py-1.5 text-[12px] font-semibold text-[#102A43] hover:border-[#1E88E5]/40 dark:border-[#1B3350] dark:bg-[#050D1A] dark:text-white"
-            >
-              {isBn ? 'কাল সকাল ৭:০০' : 'Tomorrow 7:00 AM'}
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                applyQuickPreset(7, '09:00', 'once', isBn ? '১ সপ্তাহ পর সকাল ৯টা' : '1 Week Later Wake-Up')
-              }
-              className="sm-nav-item rounded-full border border-[#DCE6EF] bg-[#F4F7FA] px-3 py-1.5 text-[12px] font-semibold text-[#102A43] hover:border-[#1E88E5]/40 dark:border-[#1B3350] dark:bg-[#050D1A] dark:text-white"
-            >
-              {isBn ? '১ সপ্তাহ পর ৯:০০ AM' : '1 week later 9:00 AM'}
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                applyQuickPreset(1, '06:00', 'daily', isBn ? 'প্রতিদিন ফজর / সকাল ৬টা' : 'Daily 6:00 AM')
-              }
-              className="sm-nav-item rounded-full border border-[#DCE6EF] bg-[#F4F7FA] px-3 py-1.5 text-[12px] font-semibold text-[#102A43] hover:border-[#1E88E5]/40 dark:border-[#1B3350] dark:bg-[#050D1A] dark:text-white"
-            >
-              {isBn ? 'প্রতিদিন সকাল ৬:০০' : 'Daily 6:00 AM'}
-            </button>
-          </div>
-
-          <form onSubmit={handleCreateWakeAlarm} className="space-y-4">
-            <Field
-              label={isBn ? 'অ্যালার্মের নাম / লেবেল (নিজের মতো লিখুন)' : 'Label (write freely)'}
-              htmlFor="wake-label"
-            >
-              <Input
-                id="wake-label"
-                value={label}
-                onChange={(e) => setLabel(e.target.value)}
-                maxLength={80}
-                placeholder={
-                  isBn
-                    ? 'যেমন: ফজরের অ্যালার্ম, ক্লাসে যাব, অফিস...'
-                    : 'e.g. Morning study, Class, Office, ফজর...'
-                }
-              />
-            </Field>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field label={isBn ? 'তারিখ *' : 'Date *'} htmlFor="wake-date">
-                <Input
-                  id="wake-date"
-                  type="date"
-                  min={formatLocalYmd(new Date())}
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  required
-                />
-              </Field>
-              <Field label={isBn ? 'সময় *' : 'Time *'} htmlFor="wake-time">
-                <Input
-                  id="wake-time"
-                  type="time"
-                  value={time}
-                  onChange={(e) => setTime(e.target.value)}
-                  required
-                />
-              </Field>
-            </div>
-
-            <Field label={isBn ? 'পুনরাবৃত্তি (Repeat)' : 'Repeat'} htmlFor="wake-repeat">
-              <Select
-                id="wake-repeat"
-                value={repeat}
-                onChange={(e) => setRepeat(e.target.value as AlarmRepeat)}
-              >
-                {ALARM_REPEAT_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {isBn ? opt.labelBn : opt.labelEn}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-
-            <Button type="submit" variant="lime" className="w-full justify-center">
-              {justAddedId ? (
-                <Check className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Plus className="h-4 w-4" aria-hidden="true" />
-              )}
-              <span>{isBn ? 'অ্যালার্ম সেট করুন' : 'Set Wake-Up Alarm'}</span>
-            </Button>
-          </form>
-
-          {/* Natural language সহপাঠী hint */}
-          <div className="rounded-[22px] border border-[#DCE6EF] bg-[#F4F7FA] p-4 text-[13px] dark:border-[#1B3350] dark:bg-[#050D1A]">
-            <p className="flex items-center gap-1.5 font-semibold text-[#102A43] dark:text-white">
-              <Sparkles className="h-4 w-4 text-[#1E88E5] dark:text-[#29B6F6]" aria-hidden="true" />
-              {isBn ? 'সহপাঠীকে বললেও হবে!' : 'You can also tell সহপাঠী'}
-            </p>
-            <p className="mt-1 text-[#5B7186] dark:text-[#9FB3C8]">
-              {isBn
-                ? 'লিখুন: "আগামীকাল সকাল ৯টায় অ্যালার্ম সেট করো" অথবা "১ সপ্তাহ পর সকাল ৯টায় অ্যালার্ম দাও" — সাথে সাথে নিশ্চিত করার কার্ড চলে আসবে।'
-                : 'Type "Set an alarm for 9 AM tomorrow" or "Wake me up at 7:30 AM daily" in Shohopathi to confirm in one tap.'}
-            </p>
+          <div className="rounded-[22px] border border-[#DCE6EF] bg-[#F4F7FA] p-4 text-[13px] leading-[1.55] text-[#5B7186] dark:border-[#1B3350] dark:bg-[#050D1A] dark:text-[#9FB3C8]">
+            {isBn
+              ? 'ঘুম থেকে ওঠার জন্য আপাতত ফোনের নিজের Clock অ্যালার্ম ব্যবহার করুন। পরীক্ষা ও টাস্কের অ্যালার্ম আগের মতোই কাজ করবে।'
+              : 'For waking up, please use your phone Clock alarm for now. Exam and task alarms keep working as before.'}
           </div>
         </SurfaceCard>
 
@@ -361,8 +161,8 @@ export function AlarmsPage() {
                 </p>
                 <p className="mt-1 text-[13px] text-[#5B7186] dark:text-[#9FB3C8]">
                   {isBn
-                    ? 'বাম পাশ থেকে নতুন ওয়েক-আপ অ্যালার্ম সেট করুন বা সহপাঠীকে বলুন।'
-                    : 'Use the form or try setting an alarm for tomorrow at 7 AM.'}
+                    ? 'টাস্ক বা পরীক্ষা যোগ করলে তার অ্যালার্ম এখানে দেখা যাবে।'
+                    : 'Add a task or exam and its alarm will appear here.'}
                 </p>
               </div>
             ) : (
@@ -491,8 +291,6 @@ export function AlarmsPage() {
         </div>
       </div>
 
-      {/* Hidden quick week target preview helper reference */}
-      <span className="sr-only">{getOneWeekLaterYmd()}</span>
     </div>
   );
 }

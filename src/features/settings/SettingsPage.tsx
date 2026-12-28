@@ -1181,6 +1181,11 @@ export function SettingsPage() {
                     : 'Not supported'}
               </strong>
             </p>
+            <div className="mt-3 rounded-2xl bg-[#EAF4FD] p-3 text-[13px] leading-[1.55] text-[#102A43] dark:bg-[#12314F] dark:text-white">
+              {language === 'bn'
+                ? 'স্ক্রিনে পপ-আপ দেখতে ফোনের Settings > Apps > সময়মতো > Notifications-এ গিয়ে Floating notifications / Pop on screen চালু করুন।'
+                : 'To see pop-ups on screen, open phone Settings > Apps > Shomoymoto > Notifications and turn on Floating notifications / Pop on screen.'}
+            </div>
           </section>
 
           <section className="rounded-3xl border border-neutral-200 bg-white p-6 dark:border-[#262626] dark:bg-[#0C1B2E]">

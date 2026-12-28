@@ -8,6 +8,7 @@ import {
   PostInstallNotificationModal,
   PwaInstallBanner,
 } from './components/pwa/PwaInstallExperience';
+import { NotificationPermissionPopup } from './components/pwa/NotificationPermissionPopup';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { DashboardShell } from './components/layout/TopNavLayout';
 import { LandingPage } from './features/landing/LandingPage';
@@ -229,6 +230,7 @@ export default function App() {
             <OfflineIndicator />
             <PwaInstallBanner />
             <PostInstallNotificationModal />
+            <NotificationPermissionPopup />
           </AlarmProvider>
         </PwaProvider>
       </AppProviders>

@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { NOTIFICATION_PERMISSION_EVENT } from './pushNotifications';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -131,6 +132,8 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
       const result = await Notification.requestPermission();
       setNotificationPermission(result);
       setJustInstalled(false);
+      // Let the push registration effect pick up a fresh grant immediately.
+      window.dispatchEvent(new Event(NOTIFICATION_PERMISSION_EVENT));
       if (result === 'granted') {
         try {
           new Notification('সময়মতো', {
